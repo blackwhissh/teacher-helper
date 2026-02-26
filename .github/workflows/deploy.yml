@@ -85,7 +85,7 @@ jobs:
           git fetch --all --prune
           git checkout main
           git pull --ff-only origin main
-          sudo bash deploy/vm/deploy-on-vm.sh
+          sudo /usr/bin/bash /opt/teacher-helper/deploy/vm/deploy-on-vm.sh
           curl -fsS http://localhost:8080/actuator/health
           EOF
 
