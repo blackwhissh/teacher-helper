@@ -39,5 +39,5 @@ echo "Restarting services..."
 systemctl daemon-reload
 systemctl restart "${SERVICE_NAME}"
 systemctl reload nginx
-
+ 
 echo "Deployment finished successfully."
