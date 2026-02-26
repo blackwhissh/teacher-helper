@@ -26,10 +26,10 @@ sudo apt-get update
 sudo apt-get install -y git
 ```
 
-Clone your repository under `/opt/teacher-helper/src` and run:
+Clone your repository under `/opt/teacher-helper` and run:
 
 ```bash
-sudo bash /opt/teacher-helper/src/deploy/vm/bootstrap-vm.sh
+sudo bash /opt/teacher-helper/deploy/vm/bootstrap-vm.sh
 ```
 
 This script installs Java 21, Maven, Node.js LTS, Nginx, PostgreSQL, creates deployment folders, and configures a local Postgres database/user.
@@ -39,7 +39,7 @@ This script installs Java 21, Maven, Node.js LTS, Nginx, PostgreSQL, creates dep
 Copy and edit environment file:
 
 ```bash
-sudo cp /opt/teacher-helper/src/deploy/vm/teacher-helper.env.example /etc/teacher-helper/teacher-helper.env
+sudo cp /opt/teacher-helper/deploy/vm/teacher-helper.env.example /etc/teacher-helper/teacher-helper.env
 sudo chmod 600 /etc/teacher-helper/teacher-helper.env
 sudo nano /etc/teacher-helper/teacher-helper.env
 ```
@@ -55,8 +55,8 @@ If you are using ADC via VM service account, keep `VERTEX_CREDENTIALS_URI` empty
 ## 4) Install systemd + Nginx config
 
 ```bash
-sudo cp /opt/teacher-helper/src/deploy/vm/teacher-helper.service /etc/systemd/system/teacher-helper.service
-sudo cp /opt/teacher-helper/src/deploy/vm/nginx-teacher-helper.conf /etc/nginx/sites-available/teacher-helper
+sudo cp /opt/teacher-helper/deploy/vm/teacher-helper.service /etc/systemd/system/teacher-helper.service
+sudo cp /opt/teacher-helper/deploy/vm/nginx-teacher-helper.conf /etc/nginx/sites-available/teacher-helper
 sudo ln -sf /etc/nginx/sites-available/teacher-helper /etc/nginx/sites-enabled/teacher-helper
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t
@@ -68,7 +68,7 @@ sudo systemctl restart nginx
 ## 5) First deployment
 
 ```bash
-cd /opt/teacher-helper/src
+cd /opt/teacher-helper
 sudo bash deploy/vm/deploy-on-vm.sh
 ```
 

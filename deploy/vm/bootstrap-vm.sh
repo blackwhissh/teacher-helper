@@ -37,7 +37,6 @@ usermod -a -G "${APP_GROUP}" "${APP_USER}"
 
 install -d -o "${APP_USER}" -g "${APP_GROUP}" /opt/teacher-helper/backend
 install -d -o "${APP_USER}" -g "${APP_GROUP}" /opt/teacher-helper/frontend
-install -d -o "${APP_USER}" -g "${APP_GROUP}" /opt/teacher-helper/src
 install -d -o "${APP_USER}" -g "${APP_GROUP}" /var/www/teacher-helper
 install -d -m 0750 /etc/teacher-helper
 
@@ -82,6 +81,6 @@ ufw --force enable || true
 
 echo "Bootstrap complete."
 echo "Next steps:"
-echo "1) Copy /opt/teacher-helper/src/deploy/vm/teacher-helper.env.example to /etc/teacher-helper/teacher-helper.env"
+echo "1) Copy /opt/teacher-helper/deploy/vm/teacher-helper.env.example to /etc/teacher-helper/teacher-helper.env"
 echo "2) Install systemd and nginx configs from deploy/vm/"
-echo "3) Run deploy script: sudo bash /opt/teacher-helper/src/deploy/vm/deploy-on-vm.sh"
+echo "3) Run deploy script: sudo bash /opt/teacher-helper/deploy/vm/deploy-on-vm.sh"

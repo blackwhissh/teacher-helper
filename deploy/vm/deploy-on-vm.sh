@@ -6,7 +6,7 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 1
 fi
 
-SRC_DIR="${SRC_DIR:-/opt/teacher-helper/src}"
+SRC_DIR="${SRC_DIR:-/opt/teacher-helper}"
 BACKEND_DIR="${BACKEND_DIR:-/opt/teacher-helper/backend}"
 WEB_ROOT="${WEB_ROOT:-/var/www/teacher-helper}"
 SERVICE_NAME="${SERVICE_NAME:-teacher-helper}"
