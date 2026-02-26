@@ -88,3 +88,4 @@ jobs:
           sudo bash deploy/vm/deploy-on-vm.sh
           curl -fsS http://localhost:8080/actuator/health
           EOF
+
