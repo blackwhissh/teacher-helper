@@ -1,0 +1,18 @@
+[Unit]
+Description=Teacher Helper Spring Boot Service
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=appuser
+Group=appuser
+WorkingDirectory=/opt/teacher-helper/backend
+EnvironmentFile=/etc/teacher-helper/teacher-helper.env
+ExecStart=/usr/bin/java -jar /opt/teacher-helper/backend/app.jar
+SuccessExitStatus=143
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

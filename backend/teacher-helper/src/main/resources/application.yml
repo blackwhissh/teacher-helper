@@ -1,0 +1,121 @@
+spring:
+  application:
+    name: teacher-helper
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/teacher_helper}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:12345678}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    open-in-view: false
+
+  sql:
+    init:
+      mode: never
+
+  ai:
+    model:
+      chat: vertexai
+    vertex:
+      ai:
+        gemini:
+          project-id: ${VERTEX_PROJECT_ID:teacher-helper-487109}
+          location: ${VERTEX_LOCATION:europe-southwest1}
+          # Keep empty to use ADC by default (recommended on GCP VMs).
+          credentials-uri: ${VERTEX_CREDENTIALS_URI:}
+          api-endpoint: ${VERTEX_API_ENDPOINT:aiplatform.googleapis.com}
+
+security:
+  jwt:
+    # For development only – override via environment variables in real deployments.
+    secret: ${JWT_SECRET:change-me-development-secret-key-change-me-change-me}
+    expiration-millis: ${JWT_EXPIRATION_MILLIS:3600000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  security:
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+# PDF section mapping: tell the parser exactly which headings map to which unit-plan fields.
+# Each list item is matched as a whole line (case-insensitive); optional numbering (1. 2) 3 -) is allowed.
+# Use "regex:YOUR_JAVA_REGEX" for custom patterns. If omitted, built-in defaults are used.
+#
+# This mapping is configured for "Designing Digital Solutions" IB MYP unit plan structure.
+# Based on analysis of the PDF, these headings are detected and mapped:
+unit-plan:
+  pdf:
+    section-mapping:
+      # Overview sections: Summary, Statement of Inquiry, Key Concepts, Why This Theme Matters
+      overview:
+        - "Summary"
+        - "Statement of Inquiry"
+        - "Why This Theme Matters?"
+        - "Key Concepts"
+        - "Key Concepts Definition"
+        - "Related Concept(s)"
+        - "Global Context"
+        - "Global Context Explorations to develop"
+        - "Overview"
+        - "Introduction"
+        - "Unit summary"
+        - "Background"
+        - "Context"
+      # Learning objectives: Aims, MYP objectives (A/B/C/D), Inquiry Questions, Curriculum
+      objectives:
+        - "Aims"
+        - "MYP subject group objective(s)"
+        - "Inquiry Questions"
+        - "Type Inquiry Questions"
+        - "Curriculum"
+        - "A: Inquiring and analysing"
+        - "B: Developing ideas"
+        - "C: Creating the solution"
+        - "D: Evaluating"
+        - "Learning objectives"
+        - "Objectives"
+        - "Outcomes"
+        - "Goals"
+      # Activities: Unit Research Theme, numbered activities (1. 2. 3.), ATL Skills
+      activities:
+        - "Unit Research Theme"
+        - "ATL Skills"
+        - "ATL skills"
+        - "Developing IB Learners"
+        - "Activities"
+        - "Content"
+        - "Learning activities"
+        - "Learning Experiences"
+        - "Suggested learning"
+        - "Tasks"
+        - "Teaching and learning"
+      # Resources: Materials, References, Bibliography (may appear later in document)
+      resources:
+        - "Resources"
+        - "Materials"
+        - "References"
+        - "Bibliography"
+        - "Equipment"
+        - "Required materials"
+        - "Sources"

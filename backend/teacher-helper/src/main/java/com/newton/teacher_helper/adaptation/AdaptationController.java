@@ -1,0 +1,243 @@
+package com.newton.teacher_helper.adaptation;
+
+import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptInternalUnitRequest;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptInternalUnitResponse;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedUnitPlanResponse;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptPdfRequest;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptRequest;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
+import com.newton.teacher_helper.student.StudentProfile;
+import com.newton.teacher_helper.student.StudentProfileRepository;
+import com.newton.teacher_helper.unit.UnitPlan;
+import com.newton.teacher_helper.unit.UnitPlanRepository;
+import com.newton.teacher_helper.user.User;
+import com.newton.teacher_helper.user.UserRepository;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/adaptations")
+public class AdaptationController {
+
+    private final UnitPlanRepository unitPlanRepository;
+    private final StudentProfileRepository studentProfileRepository;
+    private final UserRepository userRepository;
+    private final AdaptationService adaptationService;
+    private final AdaptationPdfService adaptationPdfService;
+
+    public AdaptationController(UnitPlanRepository unitPlanRepository,
+                                StudentProfileRepository studentProfileRepository,
+                                UserRepository userRepository,
+                                AdaptationService adaptationService,
+                                AdaptationPdfService adaptationPdfService) {
+        this.unitPlanRepository = unitPlanRepository;
+        this.studentProfileRepository = studentProfileRepository;
+        this.userRepository = userRepository;
+        this.adaptationService = adaptationService;
+        this.adaptationPdfService = adaptationPdfService;
+    }
+
+    @PostMapping("/custom")
+    public ResponseEntity<CustomPromptResponse> runCustomPrompt(
+            @AuthenticationPrincipal UserDetails principal,
+            @Valid @RequestBody CustomPromptRequest request
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        StudentProfile profile = studentProfileRepository.findById(request.studentProfileId())
+                .filter(p -> p.getTeacherId().equals(currentUser.getId()))
+                .orElse(null);
+        if (profile == null) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        CustomPromptResponse body = adaptationService.runCustomPrompt(
+                profile,
+                request.preferredLanguage(),
+                request.material(),
+                request.taskPrompt()
+        );
+
+        return ResponseEntity.ok(body);
+    }
+
+    @PostMapping(value = "/custom/download-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> downloadCustomPromptPdf(
+            @AuthenticationPrincipal UserDetails principal,
+            @Valid @RequestBody CustomPromptPdfRequest request
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        StudentProfile profile = studentProfileRepository.findById(request.studentProfileId())
+                .filter(p -> p.getTeacherId().equals(currentUser.getId()))
+                .orElse(null);
+        if (profile == null) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        CustomPromptResponse response = new CustomPromptResponse(
+                profile.getId(),
+                profile.getStudentName(),
+                request.preferredLanguage(),
+                request.taskPrompt(),
+                request.generatedContent(),
+                null
+        );
+
+        try {
+            byte[] pdf = adaptationPdfService.generateCustomPromptPdf(response);
+            String filename = "custom-prompt-" + profile.getId() + ".pdf";
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .body(pdf);
+        } catch (Exception ex) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @PostMapping("/internal")
+    public ResponseEntity<AdaptInternalUnitResponse> adaptInternalUnit(
+            @AuthenticationPrincipal UserDetails principal,
+            @Valid @RequestBody AdaptInternalUnitRequest request
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        UnitPlan unit = unitPlanRepository.findById(request.unitPlanId())
+                .filter(u -> u.getTeacherId().equals(currentUser.getId()))
+                .orElse(null);
+        if (unit == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        List<StudentProfile> profiles = studentProfileRepository.findAllById(request.studentProfileIds())
+                .stream()
+                .filter(p -> p.getTeacherId().equals(currentUser.getId()))
+                .toList();
+
+        if (profiles.isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        List<AdaptedUnitPlanResponse> adaptations = profiles.stream()
+                .map(profile -> adaptationService.adaptForStudent(currentUser, unit, profile, request.preferredLanguage()))
+                .toList();
+
+        AdaptInternalUnitResponse body = new AdaptInternalUnitResponse(
+                unit.getId(),
+                unit.getTitle(),
+                adaptations
+        );
+
+        return ResponseEntity.ok(body);
+    }
+
+    @GetMapping("/unit/{unitPlanId}")
+    public ResponseEntity<List<AdaptedUnitPlanResponse>> getAdaptationsByUnit(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable Long unitPlanId
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        UnitPlan unit = unitPlanRepository.findById(unitPlanId)
+                .filter(u -> u.getTeacherId().equals(currentUser.getId()))
+                .orElse(null);
+        if (unit == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        List<AdaptedUnitPlanResponse> body = adaptationService.getAdaptationsForUnit(currentUser, unitPlanId);
+        return ResponseEntity.ok(body);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<AdaptedUnitPlanResponse> getAdaptation(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable Long id
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        return adaptationService.getAdaptation(currentUser, id)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteAdaptation(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable Long id
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        boolean deleted = adaptationService.deleteAdaptation(currentUser, id);
+        if (!deleted) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(value = "/{id}/download-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> downloadAdaptationPdf(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable Long id
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        return adaptationService.getAdaptation(currentUser, id)
+                .map(adaptation -> {
+                    try {
+                        byte[] pdf = adaptationPdfService.generatePdf(adaptation);
+                        String filename = "adaptation-" + adaptation.unitPlanId() + "-" + adaptation.studentProfileId() + ".pdf";
+                        return ResponseEntity.ok()
+                                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                                .contentType(MediaType.APPLICATION_PDF)
+                                .body(pdf);
+                    } catch (Exception ex) {
+                        return ResponseEntity.internalServerError().<byte[]>build();
+                    }
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    private User getCurrentUser(UserDetails principal) {
+        if (principal == null) {
+            return null;
+        }
+        return userRepository.findByEmail(principal.getUsername()).orElse(null);
+    }
+}
+

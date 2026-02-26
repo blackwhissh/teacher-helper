@@ -1,0 +1,20 @@
+# Build output
+**/target/
+**/build/
+
+# Maven wrapper binary
+**/.mvn/wrapper/maven-wrapper.jar
+
+# IDE / editor
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+.sts4-cache/
+
+# Logs
+*.log
+logs/
+
