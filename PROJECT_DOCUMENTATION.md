@@ -674,3 +674,4 @@ The MVP will include AI-powered generation for the following core functionalitie
 ## Conclusion
 
 Teacher Helper aims to revolutionize IB education planning by combining the rigor of IB frameworks with personalized, inclusive approaches that meet the diverse needs of all learners. By automating routine tasks and providing intelligent support, educators can focus more on teaching and student relationships while ensuring every student receives appropriate, high-quality instruction.
+

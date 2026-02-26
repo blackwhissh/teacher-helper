@@ -38,6 +38,7 @@ public class JwtTokenService {
                 .expiration(Date.from(expiry))
                 .signWith(signingKey, SignatureAlgorithm.HS256)
                 .compact();
+                
     }
 
     public String extractSubject(String token) {
