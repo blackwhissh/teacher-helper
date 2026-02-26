@@ -80,8 +80,8 @@ jobs:
         run: |
           PORT="${VM_PORT:-22}"
           ssh -p "${PORT}" "${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}" << 'EOF'
-          set -euo pipefail
-          cd /opt/teacher-helper/src
+          set -euo pipefail 
+          cd /opt/teacher-helper  
           git fetch --all --prune
           git checkout main
           git pull --ff-only origin main
