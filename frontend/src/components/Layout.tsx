@@ -24,8 +24,6 @@ export function Layout() {
           <nav className="app-nav" aria-label="Main navigation">
             <Link to="/dashboard">{t('navDashboard')}</Link>
             <Link to="/students">{t('navStudents')}</Link>
-            <Link to="/unit-plans">{t('navUnitPlans')}</Link>
-            <Link to="/assignments">{t('navAssignments')}</Link>
             <Link to="/custom-prompts">{t('navCustomPrompts')}</Link>
           </nav>
         </div>
