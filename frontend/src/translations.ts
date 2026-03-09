@@ -231,6 +231,14 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptReadingGuideTitle: 'Reading guide / scaffold',
     promptMultisensoryActivitiesTitle: 'Multi-sensory activity ideas',
     promptParentNoteTitle: 'Note to parents about the adapted task',
+    screenshotSectionTitle: 'Screenshot from textbook (optional)',
+    screenshotSectionHelp:
+      'Upload a clear screenshot of textbook content in English or Georgian. The text will be extracted and added to the material field.',
+    screenshotExtractButton: 'Extract text from image',
+    screenshotExtracting: 'Extracting text…',
+    screenshotRequired: 'Please choose an image with textbook content first.',
+    screenshotNoTextFound: 'Could not detect readable text in this image.',
+    screenshotOcrFailed: 'Could not extract text from the image. Please try another screenshot.',
   },
   KA: {
     appName: 'მასწავლებლის თანაშემწე',
@@ -431,7 +439,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     tabUnitAdaptation: 'გეგმის / დავალების ადაპტაცია',
     tabCustomPrompts: 'მორგებული მოთხოვნები',
     customStudentForPrompt: 'სპეციალური მოსწავლე ამ მოთხოვნისთვის',
-    customMaterial: 'მასალა, რაზეც AI დაყრდნობს პასუხს',
+    customMaterial: 'მასალა, რაზეც AI დააყრდნობს პასუხს',
     customMaterialPlaceholder:
       'ჩასვით ნებისმიერი ტექსტი: გეგმის აღწერა, დავალების ფურცელი, წიგნის ამონარიდი, სტატია და ა.შ.',
     customTaskPrompt: 'რას უნდა ქმნიდეს AI?',
@@ -460,6 +468,14 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptReadingGuideTitle: 'წაკითხვის გზამკვლევი',
     promptMultisensoryActivitiesTitle: 'მრავალსენსორული აქტივობების იდეები',
     promptParentNoteTitle: 'შენიშვნა მშობლებისთვის ადაპტირებულ დავალებაზე',
+    screenshotSectionTitle: 'პირდაპირ ეკრანიდან / წიგნიდან (არასავალდებულო)',
+    screenshotSectionHelp:
+      'ატვირთეთ მკაფიო სქრინშოტი ან ფოტო სახელმძღვანელოს ტექსტისგან (ინგლისურად ან ქართულად). ტექსტი ამოიკითხება და დაემატება ქვემოთ არსებულ ველს.',
+    screenshotExtractButton: 'ტექსტის ამოღება სურათიდან',
+    screenshotExtracting: 'ტექსტი იკითხება…',
+    screenshotRequired: 'გთხოვთ ჯერ აირჩიოთ სურათი, სადაც ჩანს სახელმძღვანელოს ტექსტი.',
+    screenshotNoTextFound: 'სურათზე ამოსაკითხი ტექსტი ვერ მოიძებნა.',
+    screenshotOcrFailed: 'ტექსტის ამოღება ვერ მოხერხდა. სცადეთ სხვა სქრინშოტით.',
   },
 }
 

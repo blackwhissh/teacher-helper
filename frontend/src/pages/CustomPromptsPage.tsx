@@ -3,6 +3,26 @@ import { downloadCustomPromptPdf, listStudentProfiles, runCustomPrompt, type Stu
 import { useLanguage } from '../LanguageContext'
 import '../components/Layout.css'
 
+let ocrWorkerPromise: Promise<any> | null = null
+
+async function getOcrWorker() {
+  if (!ocrWorkerPromise) {
+    console.log('[OCR] Creating shared worker instance')
+    ocrWorkerPromise = (async () => {
+      const { createWorker } = await import('tesseract.js')
+      console.log('[OCR] tesseract.js module loaded (singleton)')
+      const worker = await createWorker(['eng', 'kat'], undefined, {
+        logger: (m) => {
+          console.log('[OCR] progress', m)
+        },
+      })
+      console.log('[OCR] Shared worker created and initialized with languages')
+      return worker
+    })()
+  }
+  return ocrWorkerPromise
+}
+
 const DYSLEXIA_ADAPTATION_PROMPT_EN = `Adapt the following text for a student with dyslexia, applying these principles:
 
 1. Rewrite complex compound and complex sentences as simple sentences.
@@ -117,12 +137,81 @@ export function CustomPromptsPage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [customError, setCustomError] = useState<string | null>(null)
 
+  const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
+  const [ocrRunning, setOcrRunning] = useState(false)
+  const [ocrError, setOcrError] = useState<string | null>(null)
+
   const handleApplyReadyMadePrompt = (content: string) => {
     setCustomTaskPrompt((prev) => {
       const trimmed = prev.trim()
       if (!trimmed) return content
       return `${trimmed}\n\n${content}`
     })
+  }
+
+  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null
+    setScreenshotFile(file)
+    setOcrError(null)
+  }
+
+  const handleExtractTextFromScreenshot = async () => {
+    if (!screenshotFile) {
+      setOcrError(t('screenshotRequired'))
+      return
+    }
+
+    console.log('[OCR] Starting OCR for screenshot', {
+      name: screenshotFile.name,
+      size: screenshotFile.size,
+      type: screenshotFile.type,
+    })
+
+    setOcrRunning(true)
+    setOcrError(null)
+    try {
+      const worker = await getOcrWorker()
+
+      console.log('[OCR] Worker ready, starting recognize()')
+
+      const {
+        data: { text },
+      } = await worker.recognize(
+        screenshotFile,
+        {},
+        {
+          // Allow Latin (for English) + Georgian mkhedruli letters and common punctuation.
+          // Force a single uniform block of text with a reasonable DPI hint.
+          tessedit_char_whitelist:
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ.,;:!?\"'()[]{}-–—«»",
+          tessedit_pageseg_mode: '6',
+          user_defined_dpi: '300',
+        }
+      )
+
+      console.log('[OCR] recognize() completed')
+
+      const cleaned = text?.trim() ?? ''
+      if (!cleaned) {
+        console.log('[OCR] No text found in image')
+        setOcrError(t('screenshotNoTextFound'))
+        return
+      }
+
+      console.log('[OCR] Text extracted, updating customMaterial')
+
+      setCustomMaterial((prev) => {
+        const existing = prev.trim()
+        if (!existing) return cleaned
+        return `${existing}\n\n${cleaned}`
+      })
+    } catch (err) {
+      console.error('[OCR] Error during OCR', err)
+      setOcrError(t('screenshotOcrFailed'))
+    } finally {
+      console.log('[OCR] Finished OCR flow')
+      setOcrRunning(false)
+    }
   }
 
   useEffect(() => {
@@ -263,6 +352,48 @@ export function CustomPromptsPage() {
                 <label className="form-label" htmlFor="customMaterial">
                   {t('customMaterial')}
                 </label>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
+                    marginBottom: '0.5rem',
+                  }}
+                >
+                  <span style={{ fontSize: '0.9rem', color: '#4b5563', fontWeight: 500 }}>
+                    {t('screenshotSectionTitle')}
+                  </span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.5rem',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleScreenshotChange}
+                    />
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={handleExtractTextFromScreenshot}
+                      disabled={ocrRunning || !screenshotFile}
+                    >
+                      {ocrRunning ? t('screenshotExtracting') : t('screenshotExtractButton')}
+                    </button>
+                  </div>
+                  <p style={{ fontSize: '0.8rem', color: '#6b7280' }}>
+                    {t('screenshotSectionHelp')}
+                  </p>
+                  {ocrError && (
+                    <p className="error-text" style={{ margin: 0 }}>
+                      {ocrError}
+                    </p>
+                  )}
+                </div>
                 <textarea
                   id="customMaterial"
                   className="form-textarea"

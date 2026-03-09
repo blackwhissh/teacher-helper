@@ -11,6 +11,8 @@ import com.newton.teacher_helper.student.StudentProfile;
 import com.newton.teacher_helper.student.StudentProfileRepository;
 import com.newton.teacher_helper.unit.UnitPlan;
 import com.newton.teacher_helper.user.User;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +25,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class AdaptationService {
+
+    private static final Logger log = LoggerFactory.getLogger(AdaptationService.class);
 
     private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
@@ -79,6 +83,15 @@ public class AdaptationService {
             AdaptedUnitPlan saved = saveAdaptation(user.getId(), unit.getId(), profile.getId(), normalizedLanguage, parsed);
             return mapEntityToResponse(saved, profile.getStudentName(), null);
         } catch (Exception ex) {
+            log.error(
+                    "Gemini adaptForStudent failed. unitId={}, profileId={}, teacherId={}, language={}, promptLength={}",
+                    unit.getId(),
+                    profile.getId(),
+                    user.getId(),
+                    normalizedLanguage,
+                    prompt != null ? prompt.length() : 0,
+                    ex
+            );
             return new AdaptedUnitPlanResponse(
                     null,
                     unit.getId(),
@@ -193,6 +206,14 @@ public class AdaptationService {
                     null
             );
         } catch (Exception ex) {
+            log.error(
+                    "Gemini runCustomPrompt failed. profileId={}, language={}, materialLength={}, taskPromptLength={}",
+                    profile.getId(),
+                    normalizedLanguage,
+                    material != null ? material.length() : 0,
+                    taskPrompt != null ? taskPrompt.length() : 0,
+                    ex
+            );
             return new CustomPromptResponse(
                     profile.getId(),
                     profile.getStudentName(),
