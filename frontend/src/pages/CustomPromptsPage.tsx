@@ -23,103 +23,167 @@ async function getOcrWorker() {
   return ocrWorkerPromise
 }
 
-const DYSLEXIA_ADAPTATION_PROMPT_EN = `Adapt the following text for a student with dyslexia, applying these principles:
+const DYSLEXIA_ADAPTATION_PROMPT_EN = `Using the teacher-provided text above, create an adapted version specifically for a student with dyslexia.
 
-1. Rewrite complex compound and complex sentences as simple sentences.
-2. Avoid embedded clauses inside long sentences. Instead, separate them into short, standalone sentences.
-3. Reduce the amount of information while preserving the main idea – remove unnecessary descriptions, secondary details, or hard-to-understand examples.
-4. If the text is dense with details, change its structure: for example, turn continuous prose into bullet points or numbered lists so that the student can process it more easily.
-5. Identify unfamiliar or new words and terms that appear in the text and provide a short, simple glossary with definitions at the beginning.
-6. Add a very brief introductory overview before the text that explains what the text is about and what the student is going to read.
-7. Break the text into clear paragraphs. Optionally, give each paragraph a short heading.
-8. Highlight important details in bold, such as titles, names, and place names.
-9. Where appropriate, suggest visual supports that could accompany the text (illustrations, event diagrams, pictograms, schemas).
-10. Consider offering an audio version of the text to support comprehension.
-11. Apply these formatting guidelines:
-   - Use a large font size (14–16).
-   - Line spacing 1.5–2.
-   - Left-align the text.
-   - Use short lines.
-   - Leave plenty of white space on the page.
-12. When modifying tests or tasks connected to the text, avoid overloading the student with additional reading (for example, “what did you read and what did you understand?” questions). Focus on checking knowledge. Prefer simple structures such as:
-   - Selecting the correct answer (✔️).
-   - Matching (word–picture / question–answer).
-   - Circling.
-   - Ordering items in the correct sequence.
-   - Answering based on a picture.
-   - Filling in missing words to check understanding of meaning.
+Follow these requirements closely:
 
-Use these instructions to adapt the material below for a student with dyslexia.`
+1. Sentence and language level
+   - Rewrite long, compound, or complex sentences as short, simple sentences (one idea per sentence).
+   - Avoid embedded clauses and heavy punctuation; prefer straightforward subject–verb–object structure.
+   - Prefer high-frequency words and concrete, familiar examples.
 
-const SIMPLIFY_TEXT_PROMPT_EN = `Rewrite the following text for a student with dyslexia.
+2. Amount of information
+   - Preserve the core learning ideas and essential facts.
+   - Remove or simplify non-essential descriptions, side stories, and complex examples that add cognitive load.
+   - If a detail is not necessary for the learning goal, omit it or briefly summarize it.
 
-- Use short, simple sentences.
-- Prefer high-frequency words and concrete examples.
-- Break long paragraphs into smaller ones and use bullet points where helpful.
-- Keep the main ideas and remove unnecessary descriptions or secondary details.`
+3. Structure and organization
+   - If the text is dense, convert continuous prose into bullet points or short numbered lists.
+   - Break the text into short paragraphs (3–5 sentences) with clear paragraph breaks.
+   - Where helpful, add short, informative headings for each paragraph or section.
 
-const VOCAB_GLOSSARY_PROMPT_EN = `From the text below, extract up to 15 key terms that might be difficult for a student with dyslexia.
+4. Vocabulary and concepts
+   - Identify up to 10–15 key or potentially unfamiliar terms.
+   - At the beginning, provide a brief, student-friendly glossary:
+     - the term,
+     - a very short, simple definition,
+     - one concrete example sentence using the term in context.
 
-Create a student-friendly glossary. For each term, provide:
+5. Advance organizer and purpose
+   - Before the adapted text, add a 2–3 sentence overview that explains:
+     - what the text is about,
+     - why the student is reading it,
+     - what they should pay attention to.
+
+6. Visual and multimodal supports
+   - Suggest specific visual supports that could accompany the text (e.g., pictures, diagrams, timelines, story maps, pictograms).
+   - Where suitable, recommend providing an audio version of the text or using text-to-speech.
+
+7. Formatting guidelines (for the teacher)
+   - Recommend:
+     - large font size (around 14–16),
+     - line spacing 1.5–2,
+     - left-aligned text,
+     - relatively short line length,
+     - generous white space between sections.
+
+8. Linked tasks and assessment
+   - If the text is used for questions, tasks, or tests, avoid adding heavy extra reading.
+   - Propose low text-load formats such as:
+     - choosing the correct option (✔️),
+     - matching (word–picture or question–answer),
+     - circling or underlining,
+     - ordering events in sequence,
+     - answering questions based on a picture,
+     - filling in missing words with a word bank.
+
+Produce:
+- the adapted student text;
+- the short overview;
+- the glossary;
+- a concise list of teacher-facing formatting and assessment recommendations.`
+
+const SIMPLIFY_TEXT_PROMPT_EN = `Using the teacher-provided text above, rewrite it so it is accessible for a student with dyslexia.
+
+Produce one continuous adapted version of the text and follow these rules:
+- Use short, clear sentences with one idea per sentence.
+- Prefer high-frequency, concrete vocabulary and avoid abstract, idiomatic, or figurative language where possible.
+- Break long paragraphs into shorter ones and use bullet points or numbered lists when listing information or steps.
+- Keep the main learning ideas and key facts; remove or briefly summarize secondary details and complex side explanations.
+- Maintain a neutral, supportive tone that does not talk down to the student.`
+
+const VOCAB_GLOSSARY_PROMPT_EN = `From the text above, extract up to 15 key terms that might be challenging for a student with dyslexia.
+
+Create a student-friendly vocabulary support section with a clear table-style structure. For each term, provide:
 - the term,
-- a very short, simple definition,
-- one concrete example sentence that uses the term in context.`
+- a very short, simple definition (one sentence, literal and concrete),
+- one concrete example sentence that uses the term in context from school or daily life.
 
-const GUIDED_QUESTIONS_PROMPT_EN = `Based on the text below, create 8–10 comprehension questions for a student with dyslexia.
+Order the terms from most important to least important for understanding this specific text.`
 
-- Use short, clear questions.
-- Prefer multiple-choice and matching items.
-- Include 1–2 picture-based or “label the diagram” tasks.
-- Avoid long answer options and heavy reading load.`
+const GUIDED_QUESTIONS_PROMPT_EN = `Using the text above, create 8–10 guided comprehension tasks designed for a student with dyslexia.
 
-const ALTERNATIVE_ASSESSMENT_PROMPT_EN = `Design an assessment for the following content suitable for a student with dyslexia.
+Follow these rules:
+- Use short, clear questions with minimal reading demand.
+- Prefer formats such as:
+  - multiple choice,
+  - matching (word–picture or question–answer),
+  - ordering events or steps,
+  - labeling a simple diagram or picture.
+- Include 1–2 tasks that can be answered mainly through pictures, diagrams, or symbols.
+- Avoid long answer options, complex wording, or tasks that require long written responses.
 
-Prefer formats such as:
-- multiple choice,
-- matching (word–picture or question–answer),
-- ordering items in the correct sequence,
-- fill-in-the-blank with a word bank,
-- picture-based questions.
+Present the questions in a numbered list, clearly indicating the response format for each item.`
 
-Avoid long reading passages and long written responses.`
+const ALTERNATIVE_ASSESSMENT_PROMPT_EN = `Design an assessment for the content above that is accessible to a student with dyslexia while still checking the same learning goals.
 
-const STEP_BY_STEP_PROMPT_EN = `Take the assignment description below and break it into 8–12 very small, numbered steps for a student with dyslexia.
+Follow these principles:
+- Keep reading and writing load as low as reasonably possible.
+- Use formats such as:
+  - multiple choice with short options,
+  - matching (word–picture or question–answer),
+  - ordering items in the correct sequence,
+  - fill-in-the-blank items with a clear word bank,
+  - picture-based or diagram-based questions.
+- Allow alternative response modes where appropriate (oral explanation, pointing, selecting, using manipulatives).
+- Make success criteria explicit and easy to understand for the student.
 
-- Use one clear action per step.
-- Use simple language.
-- Write the steps so they can be used as a checklist for the student.`
+Provide:
+- a short overview of the assessment purpose,
+- 6–10 concrete assessment items in low text-load formats,
+- brief teacher notes on how to administer and support the student.`
 
-const GRAPHIC_ORGANIZERS_PROMPT_EN = `From the text below, design 2–3 graphic organizers for a student with dyslexia (for example: story map, cause-and-effect chart, timeline).
+const STEP_BY_STEP_PROMPT_EN = `Take the assignment description above and break it into a clear, student-facing checklist for a student with dyslexia.
 
-For each organizer, describe:
-- the layout (boxes, arrows, sequence),
-- the labels for each part,
-- one example of how the text content would be filled in.`
+Produce 8–12 very small, numbered steps and follow these rules:
+- Use one clear action per step (e.g., "Read...", "Circle...", "Write...", "Ask the teacher to...").
+- Use simple, concrete language and avoid multiple instructions in one sentence.
+- Arrange the steps in the exact order the student should follow them.
+- Where useful, mention when the student should pause, check their work, or ask for help.
 
-const READING_GUIDE_PROMPT_EN = `Create a short reading guide for a student with dyslexia for the text below.
+Write the final output so it can be printed and used directly as a checklist by the student.`
+
+const GRAPHIC_ORGANIZERS_PROMPT_EN = `Using the text above, design 2–3 visual or graphic organizers that support a student with dyslexia (for example: story map, cause-and-effect chart, sequence timeline, comparison chart).
+
+For each organizer, describe clearly for the teacher:
+- the layout (e.g., boxes, arrows, columns, rows, timeline),
+- the labels or headings for each part,
+- what type of information from this specific text goes into each part,
+- one short, concrete example of how the organizer would be filled in.
+
+Make sure each organizer reduces reading load and helps the student see relationships between ideas.`
+
+const READING_GUIDE_PROMPT_EN = `Create a short, structured reading guide for a student with dyslexia for the text above.
 
 Include:
-- a one-paragraph overview of what the text is about,
-- 3–5 “before reading” questions or prompts,
-- 3–5 “while reading” prompts (what to underline, what to notice),
-- 3–5 “after reading” reflection prompts with minimal writing demand.`
+- a 3–4 sentence overview explaining what the text is about and why the student is reading it;
+- 3–5 "before reading" prompts that activate prior knowledge, set a purpose, or preview key ideas (minimal reading load);
+- 3–5 "while reading" prompts that tell the student what to look for, underline, or annotate (short, concrete instructions);
+- 3–5 "after reading" prompts or tasks that check understanding with low writing demand (e.g., choose, match, draw, or briefly explain).
 
-const MULTISENSORY_ACTIVITIES_PROMPT_EN = `Based on the text below, propose 5–7 multi-sensory activities for a student with dyslexia.
+Write the guide in teacher-facing language so it can be read aloud or simplified further for the student if needed.`
 
-Include activities such as:
-- oral retellings,
-- acting out or role-play,
-- drawing or sequencing pictures,
-- using manipulatives or objects,
-- simple games that check understanding without long reading or writing.`
+const MULTISENSORY_ACTIVITIES_PROMPT_EN = `Based on the text above, propose 5–7 multi-sensory follow-up activities that help a student with dyslexia understand and remember the content.
 
-const PARENT_NOTE_PROMPT_EN = `Write a short note to parents explaining an adapted reading task for their child with dyslexia, based on the text below.
+Include a range of activities such as:
+- oral retellings (e.g., tell the story using pictures or key words),
+- acting out or role-play of key events or concepts,
+- drawing, sequencing pictures, or building simple models,
+- using manipulatives or objects to represent main ideas,
+- simple games that check understanding without long reading or writing (e.g., card sorting, matching, board games).
+
+For each activity, describe:
+- the goal,
+- the materials needed (keep them realistic for a classroom),
+- clear teacher instructions in 3–5 short steps.`
+
+const PARENT_NOTE_PROMPT_EN = `Write a short, teacher-facing note that can be sent to parents explaining an adapted reading task for their child with dyslexia, based on the text above.
 
 Use:
-- warm, supportive tone,
-- simple language,
-- 1–2 sentences about the goal of the task,
-- 1–2 practical suggestions for how parents can support their child at home.`
+- a warm, respectful, and supportive tone;
+- clear, simple language that avoids technical jargon;
+- 2–3 sentences describing the goal of the adapted task (what it helps the child practice and why it is helpful for dyslexia);
+- 2–3 practical, realistic suggestions for how parents can support their child at home (for example, reading aloud together, using audio, discussing pictures, or praising effort).`
 
 export function CustomPromptsPage() {
   const { t } = useLanguage()
