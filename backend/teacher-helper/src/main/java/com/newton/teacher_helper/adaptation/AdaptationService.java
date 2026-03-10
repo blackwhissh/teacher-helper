@@ -196,13 +196,14 @@ public class AdaptationService {
                     .content();
 
             String cleanedResponse = stripPoliteWrappers(response, normalizedLanguage);
+            String sanitizedResponse = stripAsterisks(cleanedResponse);
 
             return new CustomPromptResponse(
                     profile.getId(),
                     profile.getStudentName(),
                     normalizedLanguage,
                     safeString(taskPrompt),
-                    safeString(cleanedResponse),
+                    safeString(sanitizedResponse),
                     null
             );
         } catch (Exception ex) {
@@ -259,6 +260,14 @@ public class AdaptationService {
         result = result.replaceAll("(?im)\\n?\\s*(ვიმედოვნებ[^\\n]*|თუ რაიმე სხვა კითხვა გაქვთ[^\\n]*)\\s*$", "");
 
         return result.trim();
+    }
+
+    private static String stripAsterisks(String value) {
+        String text = safeString(value);
+        if (text.isBlank()) {
+            return text;
+        }
+        return text.replace("*", "");
     }
 
     public List<AdaptedUnitPlanResponse> getAdaptationsForUnit(User user, Long unitPlanId) {

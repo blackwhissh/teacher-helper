@@ -13,6 +13,8 @@ import com.newton.teacher_helper.unit.UnitPlanRepository;
 import com.newton.teacher_helper.user.User;
 import com.newton.teacher_helper.user.UserRepository;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +33,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/adaptations")
 public class AdaptationController {
+    private static final Logger log = LoggerFactory.getLogger(AdaptationController.class);
 
     private final UnitPlanRepository unitPlanRepository;
     private final StudentProfileRepository studentProfileRepository;
@@ -111,6 +114,7 @@ public class AdaptationController {
                     .contentType(MediaType.APPLICATION_PDF)
                     .body(pdf);
         } catch (Exception ex) {
+            log.error("Failed to generate custom prompt PDF for profileId={}", profile.getId(), ex);
             return ResponseEntity.internalServerError().build();
         }
     }
