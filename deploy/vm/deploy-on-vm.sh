@@ -40,4 +40,22 @@ systemctl daemon-reload
 systemctl restart "${SERVICE_NAME}"
 systemctl reload nginx
  
+echo "Waiting for backend health endpoint..."
+HEALTH_URL="${HEALTH_URL:-http://localhost:8080/actuator/health}"
+MAX_ATTEMPTS="${MAX_ATTEMPTS:-30}"
+SLEEP_SECONDS="${SLEEP_SECONDS:-2}"
+attempt=1
+until curl -fsS "${HEALTH_URL}" >/dev/null; do
+  if [[ "${attempt}" -ge "${MAX_ATTEMPTS}" ]]; then
+    echo "Backend did not become healthy after $((MAX_ATTEMPTS * SLEEP_SECONDS)) seconds." >&2
+    echo "---- systemctl status ${SERVICE_NAME} ----" >&2
+    systemctl --no-pager --full status "${SERVICE_NAME}" >&2 || true
+    echo "---- journalctl (${SERVICE_NAME}, last 120 lines) ----" >&2
+    journalctl -u "${SERVICE_NAME}" -n 120 --no-pager >&2 || true
+    exit 1
+  fi
+  sleep "${SLEEP_SECONDS}"
+  attempt=$((attempt + 1))
+done
+
 echo "Deployment finished successfully."
