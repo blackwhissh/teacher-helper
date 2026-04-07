@@ -120,6 +120,7 @@ public class CustomPromptAgentOrchestrator {
                         userPrompt,
                         profile
                 );
+                judgeResult = normalizeJudgeResult(judgeResult);
                 log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
                         safeString(correlationId), attemptNumber, "judge", elapsedMs(judgeStart));
 
@@ -397,6 +398,38 @@ public class CustomPromptAgentOrchestrator {
             log.warn("customPrompt.judgeParseFailed error={}", safeString(ex.getMessage()));
             return null;
         }
+    }
+
+    private JudgeResult normalizeJudgeResult(JudgeResult raw) {
+        if (raw == null) {
+            return new JudgeResult(
+                    false,
+                    List.of("Judge returned empty result"),
+                    List.of("Judge output was empty"),
+                    "Judge output was empty"
+            );
+        }
+        List<String> normalizedJudgeIssues = raw.judgeIssues() != null ? raw.judgeIssues() : List.of();
+        List<String> normalizedMissingDimensions = raw.missingDimensions() != null ? raw.missingDimensions() : List.of();
+        String feedback = safeString(raw.lastFeedback());
+        boolean containsMissingLanguage = feedback.toLowerCase().matches(".*\\b(missing|not covered|lacking|absent)\\b.*");
+        boolean forceFail = !normalizedJudgeIssues.isEmpty()
+                || !normalizedMissingDimensions.isEmpty()
+                || containsMissingLanguage;
+        if (!forceFail) {
+            return new JudgeResult(
+                    raw.passed(),
+                    normalizedJudgeIssues,
+                    normalizedMissingDimensions,
+                    feedback
+            );
+        }
+        return new JudgeResult(
+                false,
+                normalizedJudgeIssues,
+                normalizedMissingDimensions,
+                feedback.isBlank() ? "Judge reported unresolved issues." : feedback
+        );
     }
 
     private String stripCodeFences(String value) {

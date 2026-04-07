@@ -302,38 +302,67 @@ export function CustomPromptsPage() {
 
   const handleCustomSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const startedAt = Date.now()
+    console.groupCollapsed('[CustomPrompt][Generate] Clicked')
+    console.log('[CustomPrompt][Generate] Current form state', {
+      customStudentId,
+      preferredLanguage,
+      customMaterial,
+      customTaskPrompt,
+      customMaterialLength: customMaterial.length,
+      customTaskPromptLength: customTaskPrompt.length,
+      hasExistingResult: Boolean(customResult?.trim()),
+      profilesCount: profiles.length,
+    })
     if (!customStudentId) {
+      console.warn('[CustomPrompt][Generate] Validation failed: missing student profile')
       setCustomError(t('customStudentRequired'))
+      console.groupEnd()
       return
     }
     if (!customMaterial.trim()) {
+      console.warn('[CustomPrompt][Generate] Validation failed: missing material')
       setCustomError(t('customMaterialRequired'))
+      console.groupEnd()
       return
     }
     if (!customTaskPrompt.trim()) {
+      console.warn('[CustomPrompt][Generate] Validation failed: missing task prompt')
       setCustomError(t('customTaskPromptRequired'))
+      console.groupEnd()
       return
     }
     setCustomError(null)
     setCustomVerificationReport(null)
     setCustomSubmitting(true)
     try {
-      const result = await runCustomPrompt({
+      const requestPayload = {
         studentProfileId: customStudentId,
         preferredLanguage,
         material: customMaterial,
         taskPrompt: customTaskPrompt,
-      })
+      }
+
+      console.log('[CustomPrompt][Generate] Sending request payload', requestPayload)
+
+      const result = await runCustomPrompt(requestPayload)
+
+      console.log('[CustomPrompt][Generate] API response', result)
       if (result.errorMessage) {
+        console.warn('[CustomPrompt][Generate] Response contains errorMessage', result.errorMessage)
         setCustomError(result.errorMessage)
       }
       setCustomVerificationReport(result.verificationReport ?? null)
       setCustomResult(result.generatedContent ?? '')
     } catch (err) {
-      console.error(err)
+      console.error('[CustomPrompt][Generate] Request failed', err)
       setCustomError(t('couldNotGenerate'))
       setCustomVerificationReport(null)
     } finally {
+      console.log('[CustomPrompt][Generate] Finished', {
+        elapsedMs: Date.now() - startedAt,
+      })
+      console.groupEnd()
       setCustomSubmitting(false)
     }
   }

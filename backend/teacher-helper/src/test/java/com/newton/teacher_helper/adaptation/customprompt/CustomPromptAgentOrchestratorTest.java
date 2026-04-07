@@ -9,6 +9,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -99,6 +100,43 @@ class CustomPromptAgentOrchestratorTest {
 
         assertTrue(result.verificationReport().passed());
         assertEquals(2, result.verificationReport().attempts());
+    }
+
+    @Test
+    void contradictoryJudgeResultWithMissingDimensionsIsForcedToFail() {
+        ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient.Builder builder = mock(ChatClient.Builder.class);
+        when(builder.build()).thenReturn(chatClient);
+        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+                .thenReturn(
+                        "1. Read the text.\n2. Highlight key words.\n3. Complete practice.",
+                        """
+                        {
+                          "passed": true,
+                          "judgeIssues": [],
+                          "missingDimensions": ["Visual supports"],
+                          "lastFeedback": "The response satisfies all requirements, but visual supports are missing."
+                        }
+                        """,
+                        "1. Add a visual organizer.\n2. Link assessment checklist to each task.",
+                        "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
+                );
+
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
+                sampleProfile(),
+                "EN",
+                "Material",
+                "Task prompt",
+                "Full prompt context",
+                "System prompt",
+                "corr-4",
+                2
+        );
+
+        assertTrue(result.verificationReport().attempts() >= 2);
+        assertTrue(result.verificationReport().passed());
+        assertFalse(result.verificationReport().missingDimensions().contains("Visual supports"));
     }
 
     private static StudentProfile sampleProfile() {
