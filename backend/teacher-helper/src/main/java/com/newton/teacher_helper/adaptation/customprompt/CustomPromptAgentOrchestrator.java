@@ -1,0 +1,434 @@
+package com.newton.teacher_helper.adaptation.customprompt;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptVerificationReport;
+import com.newton.teacher_helper.student.StudentProfile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Hard-gated "generate + judge + revise + re-check" loop for Custom Prompts.
+ * <p>
+ * Goal: return only teacher-ready output that complies with the prompt constraints.
+ */
+@Service
+public class CustomPromptAgentOrchestrator {
+
+    private static final Logger log = LoggerFactory.getLogger(CustomPromptAgentOrchestrator.class);
+
+    private final ChatClient chatClient;
+    private final ObjectMapper objectMapper;
+
+    public CustomPromptAgentOrchestrator(ChatClient.Builder chatClientBuilder, ObjectMapper objectMapper) {
+        this.chatClient = chatClientBuilder.build();
+        this.objectMapper = objectMapper;
+    }
+
+    public record HardGateResult(String generatedContent,
+                                   String errorMessage,
+                                   CustomPromptVerificationReport verificationReport) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record JudgeResult(
+            boolean passed,
+            List<String> judgeIssues,
+            List<String> missingDimensions,
+            String lastFeedback
+    ) {
+    }
+
+    public HardGateResult generateWithHardGate(
+            StudentProfile profile,
+            String preferredLanguageNormalized,
+            String material,
+            String taskPrompt,
+            String userPrompt,
+            String generationSystemPrompt,
+            String correlationId,
+            int maxRetries
+    ) {
+        // maxRetries=3 => up to 4 attempts (1 generate + 3 revise cycles).
+        int maxAttempts = maxRetries + 1;
+
+        String candidate = null;
+        List<String> deterministicIssues = List.of();
+        List<String> judgeIssues = List.of();
+        List<String> missingDimensions = List.of();
+        String lastFeedback = null;
+
+        String generationSeed = userPrompt;
+        boolean lastFailureDeterministicOnly = false;
+
+        for (int attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex++) {
+            int attemptNumber = attemptIndex + 1;
+            try {
+                Instant generationStart = Instant.now();
+                if (attemptIndex == 0 || lastFailureDeterministicOnly) {
+                    String generationUserPrompt = generationSeed;
+                    if (lastFailureDeterministicOnly) {
+                        generationUserPrompt = generationSeed + "\n\nFix required before answering:\n"
+                                + "- Previous attempt failed deterministic constraints: " + joinIssues(deterministicIssues) + ".\n"
+                                + "- Output teacher-facing content only. No greetings, sign-offs, meta commentary, markdown code fences.\n";
+                    }
+                    candidate = generateCandidate(generationSystemPrompt, generationUserPrompt);
+                } else {
+                    String revisedPrompt = rewriteCandidate(
+                            generationSystemPrompt,
+                            candidate,
+                            preferredLanguageNormalized,
+                            material,
+                            taskPrompt,
+                            userPrompt,
+                            judgeIssues,
+                            missingDimensions,
+                            lastFeedback
+                    );
+                    candidate = revisedPrompt;
+                }
+                log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
+                        safeString(correlationId), attemptNumber, "generateOrRevise", elapsedMs(generationStart));
+
+                String sanitizedCandidate = CustomPromptDeterministicCompliance.sanitizeForGate(candidate, preferredLanguageNormalized);
+
+                deterministicIssues = CustomPromptDeterministicCompliance.issues(sanitizedCandidate, preferredLanguageNormalized);
+                if (!deterministicIssues.isEmpty()) {
+                    judgeIssues = List.of("Deterministic compliance failed");
+                    missingDimensions = deterministicIssues;
+                    lastFeedback = "Deterministic compliance failed; forbidden formatting or language constraint detected.";
+                    lastFailureDeterministicOnly = true;
+                    log.info("customPrompt.attempt correlationId={} attempt={} passed={} deterministicIssues={} judgeIssues={}",
+                            safeString(correlationId), attemptNumber, false, deterministicIssues.size(), 0);
+                    continue;
+                }
+                lastFailureDeterministicOnly = false;
+
+                Instant judgeStart = Instant.now();
+                JudgeResult judgeResult = runJudge(
+                        sanitizedCandidate,
+                        preferredLanguageNormalized,
+                        material,
+                        taskPrompt,
+                        userPrompt,
+                        profile
+                );
+                log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
+                        safeString(correlationId), attemptNumber, "judge", elapsedMs(judgeStart));
+
+                judgeIssues = judgeResult.judgeIssues != null ? judgeResult.judgeIssues : List.of();
+                missingDimensions = judgeResult.missingDimensions != null ? judgeResult.missingDimensions : List.of();
+                lastFeedback = judgeResult.lastFeedback;
+                log.info("customPrompt.attempt correlationId={} attempt={} passed={} deterministicIssues={} judgeIssues={}",
+                        safeString(correlationId), attemptNumber, judgeResult.passed(), deterministicIssues.size(), judgeIssues.size());
+
+                if (judgeResult.passed) {
+                    CustomPromptVerificationReport report = new CustomPromptVerificationReport(
+                            attemptNumber,
+                            true,
+                            deterministicIssues,
+                            judgeIssues,
+                            missingDimensions,
+                            lastFeedback
+                    );
+                    return new HardGateResult(sanitizedCandidate, null, report);
+                }
+
+                if (attemptIndex == maxAttempts - 1) {
+                    CustomPromptVerificationReport report = new CustomPromptVerificationReport(
+                            attemptNumber,
+                            false,
+                            deterministicIssues,
+                            judgeIssues,
+                            missingDimensions,
+                            lastFeedback
+                    );
+                    return new HardGateResult(null,
+                            "Agent hard-gate failed after " + attemptNumber + " attempts.",
+                            report);
+                }
+            } catch (Exception ex) {
+                log.warn("Custom prompt hard-gate failed mid-loop (attempt={})", attemptIndex + 1, ex);
+                if (attemptIndex == maxAttempts - 1) {
+                    CustomPromptVerificationReport report = new CustomPromptVerificationReport(
+                            attemptNumber,
+                            false,
+                            deterministicIssues,
+                            judgeIssues,
+                            missingDimensions,
+                            ex.getClass().getSimpleName() + ": " + safeString(ex.getMessage())
+                    );
+                    return new HardGateResult(null,
+                            "Agent hard-gate encountered an error: " + safeString(ex.getMessage()),
+                            report);
+                }
+                candidate = null;
+            }
+        }
+
+        CustomPromptVerificationReport report = new CustomPromptVerificationReport(
+                maxAttempts,
+                false,
+                deterministicIssues,
+                judgeIssues,
+                missingDimensions,
+                lastFeedback
+        );
+        return new HardGateResult(null, "Agent hard-gate failed.", report);
+    }
+
+    private String generateCandidate(String systemPrompt, String userPrompt) {
+        return chatClient
+                .prompt()
+                .system(systemPrompt)
+                .user(userPrompt)
+                .call()
+                .content();
+    }
+
+    private String rewriteCandidate(
+            String systemPromptForGeneration,
+            String priorCandidate,
+            String preferredLanguageNormalized,
+            String material,
+            String taskPrompt,
+            String fullUserPrompt,
+            List<String> judgeIssues,
+            List<String> missingDimensions,
+            String lastFeedback
+    ) {
+        // Revision agent: rewrite only, do not add wrappers or commentary.
+        String revisionSystem = """
+                You are a revision agent for an inclusive education teacher assistant.
+                Follow all generation constraints exactly:
+                %s
+                You MUST output ONLY the revised teacher-facing content.
+                Do NOT add greetings, sign-offs, meta commentary, or extra explanations.
+                Output must satisfy the same prompt constraints as the original generation.
+                """.formatted(trimForPrompt(systemPromptForGeneration, 1200));
+
+        String revisionUser = """
+                PreferredLanguageNormalized: %s
+
+                OriginalFullPromptContext (teacher-facing requirements):
+                %s
+
+                TeacherProvidedMaterial:
+                %s
+
+                TeacherTaskPrompt:
+                %s
+
+                PriorCandidate (that failed verification):
+                %s
+
+                Issues to fix:
+                %s
+
+                Missing dimensions:
+                %s
+
+                Last judge feedback:
+                %s
+
+                Rewrite instructions:
+                - Fix the listed issues/missing dimensions.
+                - Preserve the required language constraint.
+                - Keep the output tightly teacher-ready.
+                - Output ONLY the final revised content; no JSON, no markdown, no code fences.
+                """.formatted(
+                safeString(preferredLanguageNormalized),
+                trimForPrompt(fullUserPrompt, 7000),
+                trimForPrompt(material, 6000),
+                trimForPrompt(taskPrompt, 2500),
+                trimForPrompt(priorCandidate, 5000),
+                safeString(joinIssues(judgeIssues)),
+                safeString(joinIssues(missingDimensions)),
+                safeString(lastFeedback)
+        );
+
+        return chatClient
+                .prompt()
+                .system(revisionSystem)
+                .user(revisionUser)
+                .call()
+                .content();
+    }
+
+    private JudgeResult runJudge(
+            String candidate,
+            String preferredLanguageNormalized,
+            String material,
+            String taskPrompt,
+            String fullUserPromptContext,
+            StudentProfile profile
+    ) {
+        String judgeSystem = """
+                You are an expert verifier for teacher-assistant outputs.
+                You will check whether the candidate output fully satisfies the requirements and constraints.
+                Return strictly valid JSON only. No markdown or code fences.
+                """;
+
+        // Keep the judge strict: it must decide passed=true only if ALL rubric/constraints are met.
+        String judgeUser = """
+                VerificationMode: CustomPromptHardGate
+
+                OutputLanguageNormalized: %s
+
+                RequiredConstraints:
+                - No greetings or sign-offs; no meta commentary (e.g., "as an AI").
+                - Output must be teacher-facing content only.
+                - It must satisfy the adaptation quality rubric from the original prompt (fit to learner, scaffolding progression,
+                  emotional safety, motivation/relevance, cultural/linguistic accessibility, and alignment with learning goals/assessment purpose).
+                - Candidate must directly start with the requested teacher-facing content and end immediately after it.
+
+                TeacherProfile (key fields):
+                - Condition: %s
+                - Program: %s
+                - Grade/Year: %s
+                - Strengths: %s
+                - Interests: %s
+                - LearningStyles: %s
+                - PreviousAccommodations: %s
+                - NotesForAI: %s
+
+                TeacherProvidedMaterial:
+                %s
+
+                TeacherTaskPrompt:
+                %s
+
+                FullOriginalPromptContext (verbatim context used for generation):
+                %s
+
+                CandidateOutputToVerify:
+                %s
+
+                Now:
+                1) Check adherence/completeness vs the taskPrompt requirements (extract required elements from taskPrompt).
+                2) Check grounding: flag content that appears generic or introduces claims not supported by the given material/profile/taskPrompt.
+                3) Check for forbidden formatting: code fences, greetings, sign-offs, meta wrappers.
+                4) Provide missingDimensions (rubric dimensions missing/weak) and judgeIssues (concrete issues).
+
+                Output JSON schema:
+                {
+                  "passed": boolean,
+                  "judgeIssues": string[],
+                  "missingDimensions": string[],
+                  "lastFeedback": string
+                }
+                """.formatted(
+                safeString(preferredLanguageNormalized),
+                safeString(profile.getPrimaryCondition()),
+                safeString(profile.getProgram()),
+                safeString(profile.getGradeYear()),
+                safeString(profile.getStrengths()),
+                safeString(profile.getInterests()),
+                safeString(profile.getLearningStyles()),
+                safeString(profile.getAccommodations()),
+                safeString(profile.getNotesForAi()),
+                trimForPrompt(material, 6000),
+                trimForPrompt(taskPrompt, 2500),
+                trimForPrompt(fullUserPromptContext, 7000),
+                trimForPrompt(candidate, 5000)
+        );
+
+        String response = chatClient
+                .prompt()
+                .system(judgeSystem)
+                .user(judgeUser)
+                .call()
+                .content();
+
+        JudgeResult parsed = parseJudgeJson(response);
+        if (parsed != null) {
+            return parsed;
+        }
+
+        String repairSystem = """
+                You are a strict JSON repair utility.
+                Return ONLY valid JSON for the requested schema.
+                Do not add markdown or code fences.
+                """;
+        String repairUser = """
+                Convert the following model response to valid JSON for this schema:
+                {"passed": boolean, "judgeIssues": string[], "missingDimensions": string[], "lastFeedback": string}
+
+                If information is missing, fill safe defaults:
+                - passed: false
+                - judgeIssues: ["Judge output was not valid JSON"]
+                - missingDimensions: []
+                - lastFeedback: "JSON repair fallback"
+
+                ResponseToRepair:
+                %s
+                """.formatted(trimForPrompt(response, 4000));
+
+        String repaired = chatClient
+                .prompt()
+                .system(repairSystem)
+                .user(repairUser)
+                .call()
+                .content();
+        parsed = parseJudgeJson(repaired);
+        if (parsed != null) {
+            return parsed;
+        }
+        return new JudgeResult(
+                false,
+                List.of("Judge JSON parse failed after repair attempt"),
+                List.of("Judge output was not valid JSON"),
+                "JSON parse error"
+        );
+    }
+
+    private JudgeResult parseJudgeJson(String value) {
+        String cleaned = stripCodeFences(value);
+        try {
+            return objectMapper.readValue(cleaned, JudgeResult.class);
+        } catch (JsonProcessingException ex) {
+            log.warn("customPrompt.judgeParseFailed error={}", safeString(ex.getMessage()));
+            return null;
+        }
+    }
+
+    private String stripCodeFences(String value) {
+        String trimmed = safeString(value).trim();
+        if (!trimmed.startsWith("```")) {
+            return trimmed;
+        }
+        String noPrefix = trimmed.replaceFirst("^```(?:json)?\\s*", "");
+        return noPrefix.replaceFirst("\\s*```$", "").trim();
+    }
+
+    private static String joinIssues(List<String> items) {
+        if (items == null || items.isEmpty()) {
+            return "-";
+        }
+        return String.join("; ", items);
+    }
+
+    private static String safeString(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static String trimForPrompt(String value, int maxChars) {
+        String text = safeString(value);
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        return text.substring(0, maxChars) + "\n...[truncated]";
+    }
+
+    private static long elapsedMs(Instant start) {
+        return Duration.between(start, Instant.now()).toMillis();
+    }
+}
+

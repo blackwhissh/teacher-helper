@@ -11,6 +11,16 @@ public final class AdaptationDtos {
     private AdaptationDtos() {
     }
 
+    public record CustomPromptVerificationReport(
+            int attempts,
+            boolean passed,
+            List<String> deterministicIssues,
+            List<String> judgeIssues,
+            List<String> missingDimensions,
+            String lastFeedback
+    ) {
+    }
+
     public record CustomPromptRequest(
             @NotNull Long studentProfileId,
             String preferredLanguage,
@@ -25,7 +35,8 @@ public final class AdaptationDtos {
             String preferredLanguage,
             String taskPrompt,
             String generatedContent,
-            String errorMessage
+            String errorMessage,
+            CustomPromptVerificationReport verificationReport
     ) {
     }
 

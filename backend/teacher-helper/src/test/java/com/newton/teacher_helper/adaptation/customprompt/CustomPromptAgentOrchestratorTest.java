@@ -1,0 +1,116 @@
+package com.newton.teacher_helper.adaptation.customprompt;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.newton.teacher_helper.student.StudentProfile;
+import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
+import org.springframework.ai.chat.client.ChatClient;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class CustomPromptAgentOrchestratorTest {
+
+    @Test
+    void passesOnFirstAttemptWhenJudgeReturnsValidPassJson() {
+        ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient.Builder builder = mock(ChatClient.Builder.class);
+        when(builder.build()).thenReturn(chatClient);
+        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+                .thenReturn(
+                        "1. Start with a visual checklist.\n2. Model the first question.\n3. Offer independent practice.",
+                        "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
+                );
+
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
+                sampleProfile(),
+                "EN",
+                "Material",
+                "Task prompt",
+                "Full prompt context",
+                "System prompt",
+                "corr-1",
+                2
+        );
+
+        assertNull(result.errorMessage());
+        assertNotNull(result.generatedContent());
+        assertTrue(result.verificationReport().passed());
+        assertEquals(1, result.verificationReport().attempts());
+    }
+
+    @Test
+    void judgeJsonRepairRecoversWhenInitialJudgeJsonIsInvalid() {
+        ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient.Builder builder = mock(ChatClient.Builder.class);
+        when(builder.build()).thenReturn(chatClient);
+        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+                .thenReturn(
+                        "1. Do task in short steps.\n2. Check understanding quickly.",
+                        "not-json-response",
+                        "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"repaired\"}"
+                );
+
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
+                sampleProfile(),
+                "EN",
+                "Material",
+                "Task prompt",
+                "Full prompt context",
+                "System prompt",
+                "corr-2",
+                1
+        );
+
+        assertTrue(result.verificationReport().passed());
+        assertEquals("repaired", result.verificationReport().lastFeedback());
+    }
+
+    @Test
+    void deterministicOnlyFailureTriggersRegenerationInsteadOfRevision() {
+        ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient.Builder builder = mock(ChatClient.Builder.class);
+        when(builder.build()).thenReturn(chatClient);
+        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+                .thenReturn(
+                        "Hi teacher, here's a plan.", // deterministic fail (greeting)
+                        "1. Read the text.\n2. Highlight key words.\n3. Complete practice.",
+                        "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
+                );
+
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
+                sampleProfile(),
+                "EN",
+                "Material",
+                "Task prompt",
+                "Full prompt context",
+                "System prompt",
+                "corr-3",
+                2
+        );
+
+        assertTrue(result.verificationReport().passed());
+        assertEquals(2, result.verificationReport().attempts());
+    }
+
+    private static StudentProfile sampleProfile() {
+        StudentProfile profile = new StudentProfile();
+        profile.setPrimaryCondition("ADHD");
+        profile.setProgram("IB MYP");
+        profile.setGradeYear("Year 7");
+        profile.setStrengths("Verbal reasoning");
+        profile.setInterests("Technology");
+        profile.setLearningStyles("Visual");
+        profile.setAccommodations("Extra time");
+        profile.setNotesForAi("Needs confidence-building");
+        return profile;
+    }
+}

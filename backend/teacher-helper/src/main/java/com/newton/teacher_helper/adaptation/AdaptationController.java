@@ -103,6 +103,7 @@ public class AdaptationController {
                 request.preferredLanguage(),
                 request.taskPrompt(),
                 request.generatedContent(),
+                null,
                 null
         );
 

@@ -276,6 +276,16 @@ export interface CustomPromptResponse {
   taskPrompt: string
   generatedContent: string | null
   errorMessage: string | null
+  verificationReport: CustomPromptVerificationReport | null
+}
+
+export interface CustomPromptVerificationReport {
+  attempts: number
+  passed: boolean
+  deterministicIssues: string[]
+  judgeIssues: string[]
+  missingDimensions: string[]
+  lastFeedback: string | null
 }
 
 export interface CustomPromptPdfRequest {

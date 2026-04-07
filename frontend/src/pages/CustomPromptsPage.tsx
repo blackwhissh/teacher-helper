@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import { downloadCustomPromptPdf, listStudentProfiles, runCustomPrompt, type StudentProfile } from '../api'
+import {
+  downloadCustomPromptPdf,
+  listStudentProfiles,
+  runCustomPrompt,
+  type CustomPromptVerificationReport,
+  type StudentProfile,
+} from '../api'
 import { useLanguage } from '../LanguageContext'
 import '../components/Layout.css'
 
@@ -200,6 +206,7 @@ export function CustomPromptsPage() {
   const [customSubmitting, setCustomSubmitting] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [customError, setCustomError] = useState<string | null>(null)
+  const [customVerificationReport, setCustomVerificationReport] = useState<CustomPromptVerificationReport | null>(null)
 
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
   const [ocrRunning, setOcrRunning] = useState(false)
@@ -308,6 +315,7 @@ export function CustomPromptsPage() {
       return
     }
     setCustomError(null)
+    setCustomVerificationReport(null)
     setCustomSubmitting(true)
     try {
       const result = await runCustomPrompt({
@@ -319,10 +327,12 @@ export function CustomPromptsPage() {
       if (result.errorMessage) {
         setCustomError(result.errorMessage)
       }
+      setCustomVerificationReport(result.verificationReport ?? null)
       setCustomResult(result.generatedContent ?? '')
     } catch (err) {
       console.error(err)
       setCustomError(t('couldNotGenerate'))
+      setCustomVerificationReport(null)
     } finally {
       setCustomSubmitting(false)
     }
@@ -655,6 +665,28 @@ export function CustomPromptsPage() {
                   <p className="error-text">{customError}</p>
                 </div>
               )}
+
+            {customVerificationReport && (
+              <div className="form-field" style={{ gridColumn: '1 / -1' }}>
+                <details>
+                  <summary>Verification report</summary>
+                  <div
+                    style={{
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '0.75rem',
+                      padding: '0.75rem',
+                      background: '#fff',
+                      whiteSpace: 'pre-wrap',
+                      overflowX: 'auto',
+                      fontSize: '0.85rem',
+                      marginTop: '0.75rem',
+                    }}
+                  >
+                    {JSON.stringify(customVerificationReport, null, 2)}
+                  </div>
+                </details>
+              </div>
+            )}
 
               <div className="form-actions" style={{ gridColumn: '1 / -1' }}>
                 <button

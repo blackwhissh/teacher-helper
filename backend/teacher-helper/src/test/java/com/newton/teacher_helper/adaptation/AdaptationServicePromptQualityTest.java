@@ -3,6 +3,7 @@ package com.newton.teacher_helper.adaptation;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedActivity;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedAssessment;
+import com.newton.teacher_helper.adaptation.customprompt.CustomPromptAgentOrchestrator;
 import com.newton.teacher_helper.student.StudentProfile;
 import com.newton.teacher_helper.student.StudentProfileRepository;
 import com.newton.teacher_helper.unit.UnitPlan;
@@ -27,7 +28,10 @@ class AdaptationServicePromptQualityTest {
                 chatBuilder,
                 new ObjectMapper(),
                 mock(AdaptedUnitPlanRepository.class),
-                mock(StudentProfileRepository.class)
+                mock(StudentProfileRepository.class),
+                mock(CustomPromptAgentOrchestrator.class),
+                3,
+                0
         );
 
         UnitPlan unitPlan = new UnitPlan();

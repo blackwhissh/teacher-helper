@@ -1,0 +1,85 @@
+package com.newton.teacher_helper.adaptation.customprompt;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Unit tests for the deterministic part of the custom-prompt hard gate (no LLM calls).
+ * Use these to regression-test gate rules when tuning heuristics.
+ */
+class CustomPromptDeterministicComplianceTest {
+
+    @Test
+    void enMode_cleanTeacherContent_hasNoIssues() {
+        String text = "1. Read the paragraph.\n2. Circle two key words.\n3. Match each word to a picture.";
+        List<String> issues = CustomPromptDeterministicCompliance.issues(text, "EN");
+        assertTrue(issues.isEmpty(), issues::toString);
+    }
+
+    @Test
+    void enMode_detectsGreetingAtStart() {
+        List<String> issues = CustomPromptDeterministicCompliance.issues("Greetings\n\nStep 1: Do X.", "EN");
+        assertFalse(issues.isEmpty());
+        assertTrue(issues.stream().anyMatch(s -> s.contains("greeting")));
+    }
+
+    @Test
+    void enMode_detectsCodeFence() {
+        List<String> issues = CustomPromptDeterministicCompliance.issues("```\nfoo\n```", "EN");
+        assertFalse(issues.isEmpty());
+        assertTrue(issues.stream().anyMatch(s -> s.contains("code fences")));
+    }
+
+    @Test
+    void enMode_detectsAsAnAi() {
+        List<String> issues = CustomPromptDeterministicCompliance.issues("As an AI, here is the adaptation.", "EN");
+        assertFalse(issues.isEmpty());
+    }
+
+    @Test
+    void kaMode_georgianTextPassesRatio() {
+        String text = "დავალება:\n1) წაიკითხეთ ტექსტი.\n2) მონიშნეთ მთავარი იდეა.";
+        List<String> issues = CustomPromptDeterministicCompliance.issues(text, "KA");
+        assertTrue(issues.isEmpty(), issues::toString);
+    }
+
+    @Test
+    void kaMode_detectsEnglishOnlyOutput() {
+        List<String> issues = CustomPromptDeterministicCompliance.issues("Only English words here for the student.", "KA");
+        assertFalse(issues.isEmpty());
+        assertTrue(issues.stream().anyMatch(s -> s.contains("Georgian")));
+    }
+
+    @Test
+    void sanitizeForGate_stripsAsterisks() {
+        String out = CustomPromptDeterministicCompliance.sanitizeForGate("**Bold** title", "EN");
+        assertFalse(out.contains("*"));
+    }
+
+    @Test
+    void mixedMode_doesNotApplyStrictLanguageRatioChecks() {
+        String text = "Use short steps and examples.\n1) წაიკითხეთ ტექსტი.\n2) Match with images.";
+        List<String> issues = CustomPromptDeterministicCompliance.issues(text, "MIXED");
+        assertTrue(issues.stream().noneMatch(s -> s.contains("English mode") || s.contains("Georgian mode")));
+    }
+
+    @Test
+    void detectsUnresolvedPlaceholders() {
+        List<String> issues = CustomPromptDeterministicCompliance.issues(
+                "1. Give [student name] a checklist for reading task.",
+                "EN"
+        );
+        assertTrue(issues.stream().anyMatch(s -> s.contains("placeholder")));
+    }
+
+    @Test
+    void wrapperOnlyAfterSanitize_isRejectedAsTooShort() {
+        String sanitized = CustomPromptDeterministicCompliance.sanitizeForGate("Hi teacher", "EN");
+        List<String> issues = CustomPromptDeterministicCompliance.issues(sanitized, "EN");
+        assertTrue(issues.stream().anyMatch(s -> s.contains("too short")));
+    }
+}

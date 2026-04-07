@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedActivity;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedAssessment;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedUnitPlanResponse;
+import com.newton.teacher_helper.adaptation.customprompt.CustomPromptAgentOrchestrator;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
 import com.newton.teacher_helper.student.StudentProfile;
 import com.newton.teacher_helper.student.StudentProfileRepository;
@@ -13,14 +14,19 @@ import com.newton.teacher_helper.unit.UnitPlan;
 import com.newton.teacher_helper.user.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,15 +38,25 @@ public class AdaptationService {
     private final ObjectMapper objectMapper;
     private final AdaptedUnitPlanRepository adaptedUnitPlanRepository;
     private final StudentProfileRepository studentProfileRepository;
+    private final CustomPromptAgentOrchestrator customPromptAgentOrchestrator;
+    private final int customPromptMaxRetries;
+    private final long customPromptCacheTtlMs;
+    private final Map<String, CachedCustomPromptResult> customPromptCache = new ConcurrentHashMap<>();
 
     public AdaptationService(ChatClient.Builder chatClientBuilder,
                              ObjectMapper objectMapper,
                              AdaptedUnitPlanRepository adaptedUnitPlanRepository,
-                             StudentProfileRepository studentProfileRepository) {
+                             StudentProfileRepository studentProfileRepository,
+                             CustomPromptAgentOrchestrator customPromptAgentOrchestrator,
+                             @Value("${teacher-helper.custom-prompt.max-retries:3}") int customPromptMaxRetries,
+                             @Value("${teacher-helper.custom-prompt.cache-ttl-ms:0}") long customPromptCacheTtlMs) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
         this.adaptedUnitPlanRepository = adaptedUnitPlanRepository;
         this.studentProfileRepository = studentProfileRepository;
+        this.customPromptAgentOrchestrator = customPromptAgentOrchestrator;
+        this.customPromptMaxRetries = Math.max(0, customPromptMaxRetries);
+        this.customPromptCacheTtlMs = Math.max(0L, customPromptCacheTtlMs);
     }
 
     public AdaptedUnitPlanResponse adaptForStudent(User user, UnitPlan unit, StudentProfile profile, String preferredLanguage) {
@@ -113,11 +129,20 @@ public class AdaptationService {
                                                 String preferredLanguage,
                                                 String material,
                                                 String taskPrompt) {
+        Instant start = Instant.now();
+        String correlationId = UUID.randomUUID().toString();
         String normalizedLanguage = normalizeLanguage(preferredLanguage, profile.getPreferredLanguage());
         boolean outputGeorgian = "KA".equals(normalizedLanguage);
         String languageRule = outputGeorgian
                 ? "CRITICAL: Respond entirely in Georgian (ქართული). Do not use English for content."
                 : "Respond entirely in English.";
+        String cacheKey = buildCustomPromptCacheKey(profile, normalizedLanguage, material, taskPrompt);
+        CustomPromptResponse cached = readCachedCustomPrompt(cacheKey);
+        if (cached != null) {
+            log.info("customPrompt.cache correlationId={} hit=true durationMs={}",
+                    correlationId, Duration.between(start, Instant.now()).toMillis());
+            return cached;
+        }
 
         String prompt = """
                 %s
@@ -181,30 +206,56 @@ public class AdaptationService {
                 safeString(taskPrompt)
         );
 
+        String generationSystemPrompt = """
+                You are an expert in inclusive education and IB curriculum design.
+                Focus on practical, student-centred adaptations.
+                Do not include greetings, sign-offs, disclaimers, or chatty wrappers.
+                Start immediately with the requested teacher-facing content.
+                End immediately after the requested content.
+                """;
+
         try {
-            String response = chatClient
-                    .prompt()
-                    .system("""
-                            You are an expert in inclusive education and IB curriculum design.
-                            Focus on practical, student-centred adaptations.
-                            Do not include greetings, sign-offs, disclaimers, or chatty wrappers.
-                            Start immediately with the requested teacher-facing content.
-                            End immediately after the requested content.
-                            """)
-                    .user(prompt)
-                    .call()
-                    .content();
+            CustomPromptAgentOrchestrator.HardGateResult gateResult = customPromptAgentOrchestrator.generateWithHardGate(
+                    profile,
+                    normalizedLanguage,
+                    material,
+                    taskPrompt,
+                    prompt,
+                    generationSystemPrompt,
+                    correlationId,
+                    customPromptMaxRetries
+            );
 
-            String cleanedResponse = stripPoliteWrappers(response, normalizedLanguage);
-            String sanitizedResponse = stripAsterisks(cleanedResponse);
+            if (gateResult.verificationReport().passed()) {
+                CustomPromptResponse response = new CustomPromptResponse(
+                        profile.getId(),
+                        profile.getStudentName(),
+                        normalizedLanguage,
+                        safeString(taskPrompt),
+                        safeString(gateResult.generatedContent()),
+                        null,
+                        gateResult.verificationReport()
+                );
+                writeCachedCustomPrompt(cacheKey, response);
+                log.info("customPrompt.completed correlationId={} passed=true attempts={} durationMs={}",
+                        correlationId,
+                        gateResult.verificationReport() != null ? gateResult.verificationReport().attempts() : 0,
+                        Duration.between(start, Instant.now()).toMillis());
+                return response;
+            }
 
+            log.info("customPrompt.completed correlationId={} passed=false attempts={} durationMs={}",
+                    correlationId,
+                    gateResult.verificationReport() != null ? gateResult.verificationReport().attempts() : 0,
+                    Duration.between(start, Instant.now()).toMillis());
             return new CustomPromptResponse(
                     profile.getId(),
                     profile.getStudentName(),
                     normalizedLanguage,
                     safeString(taskPrompt),
-                    safeString(sanitizedResponse),
-                    null
+                    null,
+                    gateResult.errorMessage(),
+                    gateResult.verificationReport()
             );
         } catch (Exception ex) {
             log.error(
@@ -215,13 +266,16 @@ public class AdaptationService {
                     taskPrompt != null ? taskPrompt.length() : 0,
                     ex
             );
+            log.info("customPrompt.completed correlationId={} passed=false durationMs={}",
+                    correlationId, Duration.between(start, Instant.now()).toMillis());
             return new CustomPromptResponse(
                     profile.getId(),
                     profile.getStudentName(),
                     normalizedLanguage,
                     safeString(taskPrompt),
                     null,
-                    "Gemini generation failed: " + safeErrorMessage(ex)
+                    "Gemini generation failed: " + safeErrorMessage(ex),
+                    null
             );
         }
     }
@@ -635,6 +689,41 @@ public class AdaptationService {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
+    private CustomPromptResponse readCachedCustomPrompt(String key) {
+        if (customPromptCacheTtlMs <= 0 || key == null) {
+            return null;
+        }
+        CachedCustomPromptResult cached = customPromptCache.get(key);
+        if (cached == null) {
+            return null;
+        }
+        if (cached.expiresAtMs() < System.currentTimeMillis()) {
+            customPromptCache.remove(key);
+            return null;
+        }
+        return cached.response();
+    }
+
+    private void writeCachedCustomPrompt(String key, CustomPromptResponse response) {
+        if (customPromptCacheTtlMs <= 0 || key == null || response == null) {
+            return;
+        }
+        customPromptCache.put(key, new CachedCustomPromptResult(
+                response,
+                System.currentTimeMillis() + customPromptCacheTtlMs
+        ));
+    }
+
+    private static String buildCustomPromptCacheKey(StudentProfile profile,
+                                                    String normalizedLanguage,
+                                                    String material,
+                                                    String taskPrompt) {
+        return safeString(String.valueOf(profile.getId()))
+                + "|" + safeString(normalizedLanguage)
+                + "|" + safeString(material)
+                + "|" + safeString(taskPrompt);
+    }
+
     private record ParsedAdaptation(
             String adaptationSummary,
             String adaptedOverview,
@@ -667,6 +756,12 @@ public class AdaptationService {
             String originalAssignment,
             String adaptedAssignment,
             List<String> assessmentAdjustments
+    ) {
+    }
+
+    private record CachedCustomPromptResult(
+            CustomPromptResponse response,
+            long expiresAtMs
     ) {
     }
 }
