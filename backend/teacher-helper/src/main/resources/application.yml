@@ -47,7 +47,7 @@ security:
   jwt:
     # For development only – override via environment variables in real deployments.
     secret: ${JWT_SECRET:change-me-development-secret-key-change-me-change-me}
-    expiration-millis: ${JWT_EXPIRATION_MILLIS:3600000}
+    expiration-millis: ${JWT_EXPIRATION_MILLIS:2592000000}
 
 management:
   endpoints:
@@ -80,7 +80,7 @@ teacher-helper:
     max-retries: 3
     cache-ttl-ms: 0
     # Max characters of pasted material sent to the model (rest truncated; see logs + prompt note).
-    material-max-chars: 16000
+    material-max-chars: 64000
 
 # PDF section mapping: tell the parser exactly which headings map to which unit-plan fields.
 # Each list item is matched as a whole line (case-insensitive); optional numbering (1. 2) 3 -) is allowed.
