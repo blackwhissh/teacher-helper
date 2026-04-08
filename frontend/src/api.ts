@@ -229,6 +229,7 @@ export interface AdaptInternalUnitRequest {
 export interface CustomPromptRequest {
   studentProfileId: number
   preferredLanguage?: string
+  creativityMode?: 'strict' | 'balanced' | 'creative'
   material: string
   taskPrompt: string
 }

@@ -127,6 +127,7 @@ public class AdaptationService {
 
     public CustomPromptResponse runCustomPrompt(StudentProfile profile,
                                                 String preferredLanguage,
+                                                String creativityMode,
                                                 String material,
                                                 String taskPrompt) {
         Instant start = Instant.now();
@@ -134,9 +135,26 @@ public class AdaptationService {
         String normalizedLanguage = normalizeLanguage(preferredLanguage, profile.getPreferredLanguage());
         boolean outputGeorgian = "KA".equals(normalizedLanguage);
         String languageRule = outputGeorgian
-                ? "CRITICAL: Respond entirely in Georgian (ქართული). Do not use English for content."
-                : "Respond entirely in English.";
-        String cacheKey = buildCustomPromptCacheKey(profile, normalizedLanguage, material, taskPrompt);
+                ? """
+                LANGUAGE (read carefully):
+                - All instructions, requirements, and rubric in this message are written in English for precision and consistency.
+                - Your final teacher-facing OUTPUT must be written entirely in Georgian (ქართული) only.
+                - Do not include English sentences, headings, or bilingual explanations in the output unless the teacher explicitly asked for them.
+                - Think through requirements in English if helpful, then write only the Georgian teacher-ready material.
+                """
+                : """
+                LANGUAGE:
+                - All instructions in this message are in English.
+                - Your final teacher-facing OUTPUT must be entirely in English.
+                """;
+        String normalizedCreativityMode = normalizeCreativityMode(creativityMode);
+        String cacheKey = buildCustomPromptCacheKey(
+                profile,
+                normalizedLanguage,
+                normalizedCreativityMode,
+                material,
+                taskPrompt
+        );
         CustomPromptResponse cached = readCachedCustomPrompt(cacheKey);
         if (cached != null) {
             log.info("customPrompt.cache correlationId={} hit=true durationMs={}",
@@ -172,6 +190,10 @@ public class AdaptationService {
                 %s
 
                 CRITICAL QUALITY RULES:
+                - Follow the Teacher request to the AI exactly in scope: include every requested section, format, bullet count, and constraint.
+                - Ground the adaptation in the Teacher-provided material. Do not invent facts, page numbers, quotes, or curriculum details not present in the material unless the task explicitly asks for generic examples.
+                - If the task and material conflict, treat the material as the source of truth and only add clearly-labelled assumptions when unavoidable.
+                - Preserve the narrative point of view used in the Teacher-provided material (for example, if the material speaks in first person, do not switch to third person; if it is written about the student in third person, do not rewrite as first person).
                 - All suggestions must be realistically implementable in a classroom.
                 - Everything must be tailored to this specific learner and their needs.
                 - Show clear scaffolding and differentiation (easier → more complex).
@@ -208,6 +230,9 @@ public class AdaptationService {
 
         String generationSystemPrompt = """
                 You are an expert in inclusive education and IB curriculum design.
+                Instructions you receive are in English for precision; if the user prompt requires Georgian output, write only Georgian teacher-facing text.
+                Follow the teacher's task literally: same sections, deliverables, and scope—no omissions, no unrequested extras.
+                Ground content in the provided material when the task depends on it; do not fabricate specifics.
                 Focus on practical, student-centred adaptations.
                 Do not include greetings, sign-offs, disclaimers, or chatty wrappers.
                 Start immediately with the requested teacher-facing content.
@@ -218,6 +243,7 @@ public class AdaptationService {
             CustomPromptAgentOrchestrator.HardGateResult gateResult = customPromptAgentOrchestrator.generateWithHardGate(
                     profile,
                     normalizedLanguage,
+                    normalizedCreativityMode,
                     material,
                     taskPrompt,
                     prompt,
@@ -716,12 +742,25 @@ public class AdaptationService {
 
     private static String buildCustomPromptCacheKey(StudentProfile profile,
                                                     String normalizedLanguage,
+                                                    String normalizedCreativityMode,
                                                     String material,
                                                     String taskPrompt) {
         return safeString(String.valueOf(profile.getId()))
                 + "|" + safeString(normalizedLanguage)
+                + "|" + safeString(normalizedCreativityMode)
                 + "|" + safeString(material)
                 + "|" + safeString(taskPrompt);
+    }
+
+    private static String normalizeCreativityMode(String creativityMode) {
+        String mode = safeString(creativityMode).toLowerCase(Locale.ROOT);
+        if ("creative".equals(mode)) {
+            return "creative";
+        }
+        if ("balanced".equals(mode)) {
+            return "balanced";
+        }
+        return "strict";
     }
 
     private record ParsedAdaptation(

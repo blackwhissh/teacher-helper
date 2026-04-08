@@ -73,6 +73,7 @@ public class AdaptationController {
         CustomPromptResponse body = adaptationService.runCustomPrompt(
                 profile,
                 request.preferredLanguage(),
+                request.creativityMode(),
                 request.material(),
                 request.taskPrompt()
         );

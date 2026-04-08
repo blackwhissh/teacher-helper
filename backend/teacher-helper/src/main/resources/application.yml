@@ -2,6 +2,12 @@ spring:
   application:
     name: teacher-helper
 
+  # Large custom-prompt payloads (pasted materials) may exceed default Tomcat limits.
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/teacher_helper}
     username: ${DB_USERNAME:postgres}
@@ -31,6 +37,11 @@ spring:
           # Keep empty to use ADC by default (recommended on GCP VMs).
           credentials-uri: ${VERTEX_CREDENTIALS_URI:}
           api-endpoint: ${VERTEX_API_ENDPOINT:aiplatform.googleapis.com}
+          chat:
+            options:
+              # Lower sampling for factual / instruction-following accuracy (custom prompts, adaptation, judge).
+              temperature: 0.2
+              top-p: 0.85
 
 security:
   jwt:
@@ -52,6 +63,11 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+server:
+  tomcat:
+    # Allow large JSON bodies for custom prompt material (MB-scale text).
+    max-http-form-post-size: 50MB
 
 app:
   security:

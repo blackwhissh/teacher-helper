@@ -8,11 +8,13 @@ import com.newton.teacher_helper.student.StudentProfile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Hard-gated "generate + judge + revise + re-check" loop for Custom Prompts.
@@ -49,6 +51,7 @@ public class CustomPromptAgentOrchestrator {
     public HardGateResult generateWithHardGate(
             StudentProfile profile,
             String preferredLanguageNormalized,
+            String creativityMode,
             String material,
             String taskPrompt,
             String userPrompt,
@@ -68,6 +71,7 @@ public class CustomPromptAgentOrchestrator {
         String generationSeed = userPrompt;
         boolean lastFailureDeterministicOnly = false;
 
+        VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(creativityMode);
         for (int attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex++) {
             int attemptNumber = attemptIndex + 1;
             try {
@@ -79,7 +83,7 @@ public class CustomPromptAgentOrchestrator {
                                 + "- Previous attempt failed deterministic constraints: " + joinIssues(deterministicIssues) + ".\n"
                                 + "- Output teacher-facing content only. No greetings, sign-offs, meta commentary, markdown code fences.\n";
                     }
-                    candidate = generateCandidate(generationSystemPrompt, generationUserPrompt);
+                    candidate = generateCandidate(generationSystemPrompt, generationUserPrompt, generationOptions);
                 } else {
                     String revisedPrompt = rewriteCandidate(
                             generationSystemPrompt,
@@ -90,7 +94,8 @@ public class CustomPromptAgentOrchestrator {
                             userPrompt,
                             judgeIssues,
                             missingDimensions,
-                            lastFeedback
+                            lastFeedback,
+                            generationOptions
                     );
                     candidate = revisedPrompt;
                 }
@@ -118,7 +123,8 @@ public class CustomPromptAgentOrchestrator {
                         material,
                         taskPrompt,
                         userPrompt,
-                        profile
+                        profile,
+                        generationOptions
                 );
                 judgeResult = normalizeJudgeResult(judgeResult);
                 log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
@@ -185,9 +191,10 @@ public class CustomPromptAgentOrchestrator {
         return new HardGateResult(null, "Agent hard-gate failed.", report);
     }
 
-    private String generateCandidate(String systemPrompt, String userPrompt) {
+    private String generateCandidate(String systemPrompt, String userPrompt, VertexAiGeminiChatOptions options) {
         return chatClient
                 .prompt()
+                .options(options)
                 .system(systemPrompt)
                 .user(userPrompt)
                 .call()
@@ -203,7 +210,8 @@ public class CustomPromptAgentOrchestrator {
             String fullUserPrompt,
             List<String> judgeIssues,
             List<String> missingDimensions,
-            String lastFeedback
+            String lastFeedback,
+            VertexAiGeminiChatOptions options
     ) {
         // Revision agent: rewrite only, do not add wrappers or commentary.
         String revisionSystem = """
@@ -213,7 +221,8 @@ public class CustomPromptAgentOrchestrator {
                 You MUST output ONLY the revised teacher-facing content.
                 Do NOT add greetings, sign-offs, meta commentary, or extra explanations.
                 Output must satisfy the same prompt constraints as the original generation.
-                """.formatted(trimForPrompt(systemPromptForGeneration, 1200));
+                Preserve strict adherence to the teacher task: every requested element, format, and scope.
+                """.formatted(safeString(systemPromptForGeneration));
 
         String revisionUser = """
                 PreferredLanguageNormalized: %s
@@ -243,13 +252,14 @@ public class CustomPromptAgentOrchestrator {
                 - Fix the listed issues/missing dimensions.
                 - Preserve the required language constraint.
                 - Keep the output tightly teacher-ready.
+                - Match the teacher task scope exactly; do not omit requested sections or add unrequested content.
                 - Output ONLY the final revised content; no JSON, no markdown, no code fences.
                 """.formatted(
                 safeString(preferredLanguageNormalized),
-                trimForPrompt(fullUserPrompt, 7000),
-                trimForPrompt(material, 6000),
-                trimForPrompt(taskPrompt, 2500),
-                trimForPrompt(priorCandidate, 5000),
+                safeString(fullUserPrompt),
+                safeString(material),
+                safeString(taskPrompt),
+                safeString(priorCandidate),
                 safeString(joinIssues(judgeIssues)),
                 safeString(joinIssues(missingDimensions)),
                 safeString(lastFeedback)
@@ -257,6 +267,7 @@ public class CustomPromptAgentOrchestrator {
 
         return chatClient
                 .prompt()
+                .options(options)
                 .system(revisionSystem)
                 .user(revisionUser)
                 .call()
@@ -269,11 +280,14 @@ public class CustomPromptAgentOrchestrator {
             String material,
             String taskPrompt,
             String fullUserPromptContext,
-            StudentProfile profile
+            StudentProfile profile,
+            VertexAiGeminiChatOptions options
     ) {
         String judgeSystem = """
                 You are an expert verifier for teacher-assistant outputs.
                 You will check whether the candidate output fully satisfies the requirements and constraints.
+                Be strict: passed=true only if the output follows the teacher task literally (sections, deliverables, scope)
+                and is grounded in the provided material where the task depends on that material.
                 Return strictly valid JSON only. No markdown or code fences.
                 """;
 
@@ -286,6 +300,10 @@ public class CustomPromptAgentOrchestrator {
                 RequiredConstraints:
                 - No greetings or sign-offs; no meta commentary (e.g., "as an AI").
                 - Output must be teacher-facing content only.
+                - Task fidelity: the candidate must implement every explicit requirement in TeacherTaskPrompt (sections, counts, formats).
+                  Flag omissions, substitutions, or added content not asked for.
+                - Grounding: where the task refers to the material, the candidate must not invent facts, quotes, or requirements absent from TeacherProvidedMaterial unless the task clearly allows generic examples.
+                - Narrative point of view: preserve the person/voice used in the TeacherProvidedMaterial (e.g., keep first-person text in first person instead of changing to third person, and vice versa).
                 - It must satisfy the adaptation quality rubric from the original prompt (fit to learner, scaffolding progression,
                   emotional safety, motivation/relevance, cultural/linguistic accessibility, and alignment with learning goals/assessment purpose).
                 - Candidate must directly start with the requested teacher-facing content and end immediately after it.
@@ -335,14 +353,15 @@ public class CustomPromptAgentOrchestrator {
                 safeString(profile.getLearningStyles()),
                 safeString(profile.getAccommodations()),
                 safeString(profile.getNotesForAi()),
-                trimForPrompt(material, 6000),
-                trimForPrompt(taskPrompt, 2500),
-                trimForPrompt(fullUserPromptContext, 7000),
-                trimForPrompt(candidate, 5000)
+                safeString(material),
+                safeString(taskPrompt),
+                safeString(fullUserPromptContext),
+                safeString(candidate)
         );
 
         String response = chatClient
                 .prompt()
+                .options(options)
                 .system(judgeSystem)
                 .user(judgeUser)
                 .call()
@@ -370,10 +389,11 @@ public class CustomPromptAgentOrchestrator {
 
                 ResponseToRepair:
                 %s
-                """.formatted(trimForPrompt(response, 4000));
+                """.formatted(safeString(response));
 
         String repaired = chatClient
                 .prompt()
+                .options(options)
                 .system(repairSystem)
                 .user(repairUser)
                 .call()
@@ -452,16 +472,28 @@ public class CustomPromptAgentOrchestrator {
         return value == null ? "" : value.trim();
     }
 
-    private static String trimForPrompt(String value, int maxChars) {
-        String text = safeString(value);
-        if (text.length() <= maxChars) {
-            return text;
-        }
-        return text.substring(0, maxChars) + "\n...[truncated]";
-    }
-
     private static long elapsedMs(Instant start) {
         return Duration.between(start, Instant.now()).toMillis();
+    }
+
+    private static VertexAiGeminiChatOptions generationOptionsForMode(String creativityMode) {
+        String mode = safeString(creativityMode).toLowerCase(Locale.ROOT);
+        if ("creative".equals(mode)) {
+            return VertexAiGeminiChatOptions.builder()
+                    .temperature(0.6)
+                    .topP(0.95)
+                    .build();
+        }
+        if ("balanced".equals(mode)) {
+            return VertexAiGeminiChatOptions.builder()
+                    .temperature(0.35)
+                    .topP(0.9)
+                    .build();
+        }
+        return VertexAiGeminiChatOptions.builder()
+                .temperature(0.15)
+                .topP(0.8)
+                .build();
     }
 }
 

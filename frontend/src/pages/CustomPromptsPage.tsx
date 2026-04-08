@@ -199,6 +199,7 @@ export function CustomPromptsPage() {
   const [error, setError] = useState<string | null>(null)
 
   const [preferredLanguage, setPreferredLanguage] = useState('EN')
+  const [creativityMode, setCreativityMode] = useState<'strict' | 'balanced' | 'creative'>('strict')
   const [customStudentId, setCustomStudentId] = useState<number | null>(null)
   const [customMaterial, setCustomMaterial] = useState('')
   const [customTaskPrompt, setCustomTaskPrompt] = useState('')
@@ -309,6 +310,7 @@ export function CustomPromptsPage() {
       preferredLanguage,
       customMaterial,
       customTaskPrompt,
+      creativityMode,
       customMaterialLength: customMaterial.length,
       customTaskPromptLength: customTaskPrompt.length,
       hasExistingResult: Boolean(customResult?.trim()),
@@ -339,6 +341,7 @@ export function CustomPromptsPage() {
       const requestPayload = {
         studentProfileId: customStudentId,
         preferredLanguage,
+        creativityMode,
         material: customMaterial,
         taskPrompt: customTaskPrompt,
       }
@@ -687,6 +690,25 @@ export function CustomPromptsPage() {
                   <option value="EN">{t('languageEnglish')}</option>
                   <option value="KA">{t('languageGeorgian')}</option>
                 </select>
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="customCreativityMode">
+                  {t('customCreativityMode')}
+                </label>
+                <select
+                  id="customCreativityMode"
+                  className="form-select"
+                  value={creativityMode}
+                  onChange={(e) => setCreativityMode(e.target.value as 'strict' | 'balanced' | 'creative')}
+                >
+                  <option value="strict">{t('customCreativityStrict')}</option>
+                  <option value="balanced">{t('customCreativityBalanced')}</option>
+                  <option value="creative">{t('customCreativityCreative')}</option>
+                </select>
+                <p style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#6b7280' }}>
+                  {t('customCreativityHelp')}
+                </p>
               </div>
 
               {customError && (

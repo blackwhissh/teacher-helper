@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -22,7 +23,7 @@ class CustomPromptAgentOrchestratorTest {
         ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.build()).thenReturn(chatClient);
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+        when(chatClient.prompt().options(any()).system(anyString()).user(anyString()).call().content())
                 .thenReturn(
                         "1. Start with a visual checklist.\n2. Model the first question.\n3. Offer independent practice.",
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
@@ -32,6 +33,7 @@ class CustomPromptAgentOrchestratorTest {
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
+                "strict",
                 "Material",
                 "Task prompt",
                 "Full prompt context",
@@ -51,7 +53,7 @@ class CustomPromptAgentOrchestratorTest {
         ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.build()).thenReturn(chatClient);
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+        when(chatClient.prompt().options(any()).system(anyString()).user(anyString()).call().content())
                 .thenReturn(
                         "1. Do task in short steps.\n2. Check understanding quickly.",
                         "not-json-response",
@@ -62,6 +64,7 @@ class CustomPromptAgentOrchestratorTest {
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
+                "strict",
                 "Material",
                 "Task prompt",
                 "Full prompt context",
@@ -79,7 +82,7 @@ class CustomPromptAgentOrchestratorTest {
         ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.build()).thenReturn(chatClient);
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+        when(chatClient.prompt().options(any()).system(anyString()).user(anyString()).call().content())
                 .thenReturn(
                         "Hi teacher, here's a plan.", // deterministic fail (greeting)
                         "1. Read the text.\n2. Highlight key words.\n3. Complete practice.",
@@ -90,6 +93,7 @@ class CustomPromptAgentOrchestratorTest {
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
+                "strict",
                 "Material",
                 "Task prompt",
                 "Full prompt context",
@@ -107,7 +111,7 @@ class CustomPromptAgentOrchestratorTest {
         ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.build()).thenReturn(chatClient);
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+        when(chatClient.prompt().options(any()).system(anyString()).user(anyString()).call().content())
                 .thenReturn(
                         "1. Read the text.\n2. Highlight key words.\n3. Complete practice.",
                         """
@@ -126,6 +130,7 @@ class CustomPromptAgentOrchestratorTest {
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
+                "strict",
                 "Material",
                 "Task prompt",
                 "Full prompt context",

@@ -24,6 +24,7 @@ public final class AdaptationDtos {
     public record CustomPromptRequest(
             @NotNull Long studentProfileId,
             String preferredLanguage,
+            String creativityMode,
             @NotEmpty String material,
             @NotEmpty String taskPrompt
     ) {
