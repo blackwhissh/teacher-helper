@@ -417,6 +417,39 @@
   box-shadow: 0 0 0 3px var(--color-primary-focus);
 }
 
+/* Ready-made prompt chips */
+.ready-prompt-chip {
+  padding-inline: 0.9rem;
+  padding-block: 0.35rem;
+  font-size: 0.85rem;
+  border-radius: 999px;
+  border-color: #cbd5e1;
+  background-color: #ffffff;
+  color: #1f2937;
+}
+
+.ready-prompt-chip:hover {
+  border-color: #93c5fd;
+  background-color: #eff6ff;
+}
+
+.ready-prompt-chip:focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.ready-prompt-chip.is-selected,
+.ready-prompt-chip[aria-pressed='true'] {
+  background-color: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.ready-prompt-chip.is-selected:hover,
+.ready-prompt-chip[aria-pressed='true']:hover {
+  background-color: #1d4ed8;
+  border-color: #1e40af;
+}
+
 /* Section cards (unit plan) */
 .sections-container {
   display: flex;

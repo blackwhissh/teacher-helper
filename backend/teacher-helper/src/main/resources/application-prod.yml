@@ -18,7 +18,7 @@ spring:
 security:
   jwt:
     secret: ${JWT_SECRET}
-    expiration-millis: ${JWT_EXPIRATION_MILLIS:3600000}
+    expiration-millis: ${JWT_EXPIRATION_MILLIS:2592000000}
 
 management:
   endpoints:

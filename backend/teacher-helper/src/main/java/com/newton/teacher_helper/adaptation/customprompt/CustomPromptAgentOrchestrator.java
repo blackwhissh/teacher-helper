@@ -105,6 +105,9 @@ public class CustomPromptAgentOrchestrator {
                 String sanitizedCandidate = CustomPromptDeterministicCompliance.sanitizeForGate(candidate, preferredLanguageNormalized);
 
                 deterministicIssues = CustomPromptDeterministicCompliance.issues(sanitizedCandidate, preferredLanguageNormalized);
+                deterministicIssues.addAll(
+                        CustomPromptDeterministicCompliance.pointOfViewIssues(material, sanitizedCandidate, preferredLanguageNormalized)
+                );
                 if (!deterministicIssues.isEmpty()) {
                     judgeIssues = List.of("Deterministic compliance failed");
                     missingDimensions = deterministicIssues;

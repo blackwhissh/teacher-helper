@@ -8,6 +8,12 @@ import java.util.Locale;
  * Deterministic checks applied before the LLM judge (language heuristics, forbidden wrappers, code fences).
  */
 public final class CustomPromptDeterministicCompliance {
+    private enum Person {
+        FIRST,
+        SECOND,
+        THIRD,
+        UNKNOWN
+    }
 
     private CustomPromptDeterministicCompliance() {
     }
@@ -88,6 +94,25 @@ public final class CustomPromptDeterministicCompliance {
         return out;
     }
 
+    public static List<String> pointOfViewIssues(String material, String candidate, String preferredLanguageNormalized) {
+        List<String> out = new ArrayList<>();
+        String source = safeString(material);
+        String generated = safeString(candidate);
+        if (source.isBlank() || generated.isBlank()) {
+            return out;
+        }
+        Person sourcePerson = dominantPerson(source, preferredLanguageNormalized);
+        Person generatedPerson = dominantPerson(generated, preferredLanguageNormalized);
+        if (sourcePerson == Person.UNKNOWN || generatedPerson == Person.UNKNOWN) {
+            return out;
+        }
+        if (sourcePerson != generatedPerson) {
+            out.add("Narrative point-of-view mismatch: source appears " + sourcePerson.name().toLowerCase(Locale.ROOT)
+                    + "-person but output appears " + generatedPerson.name().toLowerCase(Locale.ROOT) + "-person.");
+        }
+        return out;
+    }
+
     static int countAsciiLetters(String text) {
         int c = 0;
         for (int i = 0; i < text.length(); i++) {
@@ -158,5 +183,60 @@ public final class CustomPromptDeterministicCompliance {
 
     private static String safeString(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private static Person dominantPerson(String text, String preferredLanguageNormalized) {
+        String normalized = " " + text.toLowerCase(Locale.ROOT) + " ";
+        String mode = safeString(preferredLanguageNormalized).toUpperCase(Locale.ROOT);
+        int[] counts = ("KA".equals(mode) || countGeorgianLetters(text) > countAsciiLetters(text))
+                ? countGeorgianPersons(normalized)
+                : countEnglishPersons(normalized);
+        int maxIdx = -1;
+        int max = 0;
+        int ties = 0;
+        for (int i = 0; i < counts.length; i++) {
+            if (counts[i] > max) {
+                max = counts[i];
+                maxIdx = i;
+                ties = 1;
+            } else if (counts[i] == max && max > 0) {
+                ties++;
+            }
+        }
+        if (max < 1 || ties > 1) {
+            return Person.UNKNOWN;
+        }
+        return switch (maxIdx) {
+            case 0 -> Person.FIRST;
+            case 1 -> Person.SECOND;
+            case 2 -> Person.THIRD;
+            default -> Person.UNKNOWN;
+        };
+    }
+
+    private static int[] countEnglishPersons(String text) {
+        String[] first = {" i ", " me ", " my ", " mine ", " we ", " us ", " our ", " ours "};
+        String[] second = {" you ", " your ", " yours "};
+        String[] third = {" he ", " him ", " his ", " she ", " her ", " hers ", " they ", " them ", " their ", " theirs "};
+        return new int[]{countTokens(text, first), countTokens(text, second), countTokens(text, third)};
+    }
+
+    private static int[] countGeorgianPersons(String text) {
+        String[] first = {" მე ", " ჩემი ", " ჩემ ", " ჩვენ ", " ჩვენი "};
+        String[] second = {" შენ ", " შენი ", " შენს ", " თქვენ ", " თქვენი ", " თქვენს "};
+        String[] third = {" ის ", " მისი ", " მას ", " მან ", " მათ ", " მათი ", " ისინი "};
+        return new int[]{countTokens(text, first), countTokens(text, second), countTokens(text, third)};
+    }
+
+    private static int countTokens(String text, String[] tokens) {
+        int c = 0;
+        for (String token : tokens) {
+            int idx = text.indexOf(token);
+            while (idx >= 0) {
+                c++;
+                idx = text.indexOf(token, idx + token.length());
+            }
+        }
+        return c;
     }
 }

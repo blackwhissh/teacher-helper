@@ -205,6 +205,19 @@ Use:
 - 2–3 sentences describing the goal of the adapted task (what it helps the child practice and why it is helpful for dyslexia);
 - 2–3 practical, realistic suggestions for how parents can support their child at home (for example, reading aloud together, using audio, discussing pictures, or praising effort).`
 
+const READY_MADE_PROMPTS = [
+  { id: 'dyslexiaAdaptation', prompt: DYSLEXIA_ADAPTATION_PROMPT_EN, titleKey: 'promptDyslexiaAdaptationTitle' },
+  { id: 'simplifyText', prompt: SIMPLIFY_TEXT_PROMPT_EN, titleKey: 'promptSimplifyTextTitle' },
+  { id: 'vocabularyGlossary', prompt: VOCAB_GLOSSARY_PROMPT_EN, titleKey: 'promptVocabularyGlossaryTitle' },
+  { id: 'guidedQuestions', prompt: GUIDED_QUESTIONS_PROMPT_EN, titleKey: 'promptGuidedQuestionsTitle' },
+  { id: 'alternativeAssessment', prompt: ALTERNATIVE_ASSESSMENT_PROMPT_EN, titleKey: 'promptAlternativeAssessmentTitle' },
+  { id: 'stepByStep', prompt: STEP_BY_STEP_PROMPT_EN, titleKey: 'promptStepByStepTitle' },
+  { id: 'graphicOrganizers', prompt: GRAPHIC_ORGANIZERS_PROMPT_EN, titleKey: 'promptGraphicOrganizersTitle' },
+  { id: 'readingGuide', prompt: READING_GUIDE_PROMPT_EN, titleKey: 'promptReadingGuideTitle' },
+  { id: 'multisensoryActivities', prompt: MULTISENSORY_ACTIVITIES_PROMPT_EN, titleKey: 'promptMultisensoryActivitiesTitle' },
+  { id: 'parentNote', prompt: PARENT_NOTE_PROMPT_EN, titleKey: 'promptParentNoteTitle' },
+] as const
+
 export function CustomPromptsPage() {
   const { t } = useLanguage()
 
@@ -222,12 +235,14 @@ export function CustomPromptsPage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [customError, setCustomError] = useState<string | null>(null)
   const [customVerificationReport, setCustomVerificationReport] = useState<CustomPromptVerificationReport | null>(null)
+  const [selectedReadyPromptId, setSelectedReadyPromptId] = useState<string | null>(null)
 
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
   const [ocrRunning, setOcrRunning] = useState(false)
   const [ocrError, setOcrError] = useState<string | null>(null)
 
-  const handleApplyReadyMadePrompt = (content: string) => {
+  const handleApplyReadyMadePrompt = (id: string, content: string) => {
+    setSelectedReadyPromptId(id)
     setCustomTaskPrompt((prev) => {
       const trimmed = prev.trim()
       if (!trimmed) return content
@@ -557,136 +572,20 @@ export function CustomPromptsPage() {
                     <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>{t('readyMadePromptsTitle')}</span>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(DYSLEXIA_ADAPTATION_PROMPT_EN)}
-                    >
-                      {t('promptDyslexiaAdaptationTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(SIMPLIFY_TEXT_PROMPT_EN)}
-                    >
-                      {t('promptSimplifyTextTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(VOCAB_GLOSSARY_PROMPT_EN)}
-                    >
-                      {t('promptVocabularyGlossaryTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(GUIDED_QUESTIONS_PROMPT_EN)}
-                    >
-                      {t('promptGuidedQuestionsTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(ALTERNATIVE_ASSESSMENT_PROMPT_EN)}
-                    >
-                      {t('promptAlternativeAssessmentTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(STEP_BY_STEP_PROMPT_EN)}
-                    >
-                      {t('promptStepByStepTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(GRAPHIC_ORGANIZERS_PROMPT_EN)}
-                    >
-                      {t('promptGraphicOrganizersTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(READING_GUIDE_PROMPT_EN)}
-                    >
-                      {t('promptReadingGuideTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(MULTISENSORY_ACTIVITIES_PROMPT_EN)}
-                    >
-                      {t('promptMultisensoryActivitiesTitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      style={{
-                        paddingInline: '0.9rem',
-                        paddingBlock: '0.35rem',
-                        fontSize: '0.85rem',
-                        borderRadius: '999px',
-                      }}
-                      onClick={() => handleApplyReadyMadePrompt(PARENT_NOTE_PROMPT_EN)}
-                    >
-                      {t('promptParentNoteTitle')}
-                    </button>
+                    {READY_MADE_PROMPTS.map((readyPrompt) => {
+                      const isSelected = selectedReadyPromptId === readyPrompt.id
+                      return (
+                        <button
+                          key={readyPrompt.id}
+                          type="button"
+                          className={`secondary-button ready-prompt-chip${isSelected ? ' is-selected' : ''}`}
+                          aria-pressed={isSelected}
+                          onClick={() => handleApplyReadyMadePrompt(readyPrompt.id, readyPrompt.prompt)}
+                        >
+                          {t(readyPrompt.titleKey)}
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
                 <textarea

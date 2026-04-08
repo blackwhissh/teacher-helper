@@ -82,4 +82,20 @@ class CustomPromptDeterministicComplianceTest {
         List<String> issues = CustomPromptDeterministicCompliance.issues(sanitized, "EN");
         assertTrue(issues.stream().anyMatch(s -> s.contains("too short")));
     }
+
+    @Test
+    void pointOfViewMismatch_georgianFirstToThird_isDetected() {
+        String material = "მე შევირბინე შინ. ვიგდე ახალუხის ჯიბეში ცხელი მჭადის კოკორი.";
+        String candidate = "აკაკი შინ შევიდა. მან ჯიბეში ცხელი მჭადი ჩაიდო.";
+        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        assertTrue(issues.stream().anyMatch(s -> s.toLowerCase().contains("point-of-view mismatch")));
+    }
+
+    @Test
+    void pointOfViewSame_georgianFirstPerson_hasNoIssue() {
+        String material = "მე შევირბინე შინ და ჯიბეში მჭადი ჩავიდე.";
+        String candidate = "მე სახლში შევედი და მჭადის კოკორი ჯიბეში ჩავიდე.";
+        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        assertTrue(issues.isEmpty(), issues::toString);
+    }
 }
