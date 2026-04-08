@@ -74,6 +74,14 @@ app:
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 
+# Custom prompt pipeline (see AdaptationService, CustomPromptAgentOrchestrator).
+teacher-helper:
+  custom-prompt:
+    max-retries: 3
+    cache-ttl-ms: 0
+    # Max characters of pasted material sent to the model (rest truncated; see logs + prompt note).
+    material-max-chars: 16000
+
 # PDF section mapping: tell the parser exactly which headings map to which unit-plan fields.
 # Each list item is matched as a whole line (case-insensitive); optional numbering (1. 2) 3 -) is allowed.
 # Use "regex:YOUR_JAVA_REGEX" for custom patterns. If omitted, built-in defaults are used.

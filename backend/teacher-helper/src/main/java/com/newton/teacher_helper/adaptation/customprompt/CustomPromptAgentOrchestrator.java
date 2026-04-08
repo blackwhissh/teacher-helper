@@ -123,8 +123,7 @@ public class CustomPromptAgentOrchestrator {
                         material,
                         taskPrompt,
                         userPrompt,
-                        profile,
-                        generationOptions
+                        profile
                 );
                 judgeResult = normalizeJudgeResult(judgeResult);
                 log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
@@ -280,8 +279,7 @@ public class CustomPromptAgentOrchestrator {
             String material,
             String taskPrompt,
             String fullUserPromptContext,
-            StudentProfile profile,
-            VertexAiGeminiChatOptions options
+            StudentProfile profile
     ) {
         String judgeSystem = """
                 You are an expert verifier for teacher-assistant outputs.
@@ -303,7 +301,8 @@ public class CustomPromptAgentOrchestrator {
                 - Task fidelity: the candidate must implement every explicit requirement in TeacherTaskPrompt (sections, counts, formats).
                   Flag omissions, substitutions, or added content not asked for.
                 - Grounding: where the task refers to the material, the candidate must not invent facts, quotes, or requirements absent from TeacherProvidedMaterial unless the task clearly allows generic examples.
-                - Narrative point of view: preserve the person/voice used in the TeacherProvidedMaterial (e.g., keep first-person text in first person instead of changing to third person, and vice versa).
+                - Narrative point of view: preserve the person/voice used in the TeacherProvidedMaterial (e.g., keep first-person, second-person, or third-person narration as-is; do not change "I..." to "she/he..." or "you...", and do not change "you..." instructions to "the student..." or "I...").
+                - Language target: all teacher-facing content must match OutputLanguageNormalized (EN vs KA). Flag unexplained mixing of English and Georgian in the candidate unless the task explicitly requested bilingual output.
                 - It must satisfy the adaptation quality rubric from the original prompt (fit to learner, scaffolding progression,
                   emotional safety, motivation/relevance, cultural/linguistic accessibility, and alignment with learning goals/assessment purpose).
                 - Candidate must directly start with the requested teacher-facing content and end immediately after it.
@@ -334,7 +333,9 @@ public class CustomPromptAgentOrchestrator {
                 1) Check adherence/completeness vs the taskPrompt requirements (extract required elements from taskPrompt).
                 2) Check grounding: flag content that appears generic or introduces claims not supported by the given material/profile/taskPrompt.
                 3) Check for forbidden formatting: code fences, greetings, sign-offs, meta wrappers.
-                4) Provide missingDimensions (rubric dimensions missing/weak) and judgeIssues (concrete issues).
+                4) Narrative POV: when the material addresses the same actor (e.g. the student narrator, the reader as "you", or a third-person subject), compare the candidate's person and voice for the same content; if it shifts person (I/we vs you vs he/she/they) without a clear task reason, flag it as a judgeIssue.
+                5) Language: verify the candidate matches OutputLanguageNormalized (no unjustified bilingual mixing unless the task asked for it).
+                6) Provide missingDimensions (rubric dimensions missing/weak) and judgeIssues (concrete issues).
 
                 Output JSON schema:
                 {
@@ -361,7 +362,7 @@ public class CustomPromptAgentOrchestrator {
 
         String response = chatClient
                 .prompt()
-                .options(options)
+                .options(judgeVerificationOptions())
                 .system(judgeSystem)
                 .user(judgeUser)
                 .call()
@@ -393,7 +394,7 @@ public class CustomPromptAgentOrchestrator {
 
         String repaired = chatClient
                 .prompt()
-                .options(options)
+                .options(judgeVerificationOptions())
                 .system(repairSystem)
                 .user(repairUser)
                 .call()
@@ -493,6 +494,16 @@ public class CustomPromptAgentOrchestrator {
         return VertexAiGeminiChatOptions.builder()
                 .temperature(0.15)
                 .topP(0.8)
+                .build();
+    }
+
+    /**
+     * Deterministic sampling for judge + JSON repair; independent of creativity mode.
+     */
+    private static VertexAiGeminiChatOptions judgeVerificationOptions() {
+        return VertexAiGeminiChatOptions.builder()
+                .temperature(0.1)
+                .topP(0.85)
                 .build();
     }
 }

@@ -183,6 +183,20 @@ For each activity, describe:
 - the materials needed (keep them realistic for a classroom),
 - clear teacher instructions in 3–5 short steps.`
 
+const CREATIVITY_MODE_STORAGE_KEY = 'customPromptCreativityMode'
+
+function readStoredCreativityMode(): 'strict' | 'balanced' | 'creative' {
+  try {
+    const v = localStorage.getItem(CREATIVITY_MODE_STORAGE_KEY)
+    if (v === 'strict' || v === 'balanced' || v === 'creative') {
+      return v
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'strict'
+}
+
 const PARENT_NOTE_PROMPT_EN = `Write a short, teacher-facing note that can be sent to parents explaining an adapted reading task for their child with dyslexia, based on the text above.
 
 Use:
@@ -199,7 +213,7 @@ export function CustomPromptsPage() {
   const [error, setError] = useState<string | null>(null)
 
   const [preferredLanguage, setPreferredLanguage] = useState('EN')
-  const [creativityMode, setCreativityMode] = useState<'strict' | 'balanced' | 'creative'>('strict')
+  const [creativityMode, setCreativityMode] = useState<'strict' | 'balanced' | 'creative'>(readStoredCreativityMode)
   const [customStudentId, setCustomStudentId] = useState<number | null>(null)
   const [customMaterial, setCustomMaterial] = useState('')
   const [customTaskPrompt, setCustomTaskPrompt] = useState('')
@@ -300,6 +314,14 @@ export function CustomPromptsPage() {
     }
     void load()
   }, [t])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CREATIVITY_MODE_STORAGE_KEY, creativityMode)
+    } catch {
+      /* ignore */
+    }
+  }, [creativityMode])
 
   const handleCustomSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

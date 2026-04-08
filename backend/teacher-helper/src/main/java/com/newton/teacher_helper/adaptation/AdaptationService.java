@@ -18,9 +18,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,6 +45,7 @@ public class AdaptationService {
     private final CustomPromptAgentOrchestrator customPromptAgentOrchestrator;
     private final int customPromptMaxRetries;
     private final long customPromptCacheTtlMs;
+    private final int customPromptMaterialMaxChars;
     private final Map<String, CachedCustomPromptResult> customPromptCache = new ConcurrentHashMap<>();
 
     public AdaptationService(ChatClient.Builder chatClientBuilder,
@@ -49,7 +54,8 @@ public class AdaptationService {
                              StudentProfileRepository studentProfileRepository,
                              CustomPromptAgentOrchestrator customPromptAgentOrchestrator,
                              @Value("${teacher-helper.custom-prompt.max-retries:3}") int customPromptMaxRetries,
-                             @Value("${teacher-helper.custom-prompt.cache-ttl-ms:0}") long customPromptCacheTtlMs) {
+                             @Value("${teacher-helper.custom-prompt.cache-ttl-ms:0}") long customPromptCacheTtlMs,
+                             @Value("${teacher-helper.custom-prompt.material-max-chars:16000}") int customPromptMaterialMaxChars) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
         this.adaptedUnitPlanRepository = adaptedUnitPlanRepository;
@@ -57,6 +63,7 @@ public class AdaptationService {
         this.customPromptAgentOrchestrator = customPromptAgentOrchestrator;
         this.customPromptMaxRetries = Math.max(0, customPromptMaxRetries);
         this.customPromptCacheTtlMs = Math.max(0L, customPromptCacheTtlMs);
+        this.customPromptMaterialMaxChars = Math.max(1024, customPromptMaterialMaxChars);
     }
 
     public AdaptedUnitPlanResponse adaptForStudent(User user, UnitPlan unit, StudentProfile profile, String preferredLanguage) {
@@ -148,11 +155,24 @@ public class AdaptationService {
                 - Your final teacher-facing OUTPUT must be entirely in English.
                 """;
         String normalizedCreativityMode = normalizeCreativityMode(creativityMode);
+        String rawMaterial = safeString(material);
+        String materialForOrchestrator;
+        if (rawMaterial.length() > customPromptMaterialMaxChars) {
+            log.warn("customPrompt.materialTruncated correlationId={} originalLength={} maxChars={}",
+                    correlationId, rawMaterial.length(), customPromptMaterialMaxChars);
+            materialForOrchestrator = "NOTE: Only the first "
+                    + customPromptMaterialMaxChars
+                    + " characters of the teacher-provided material appear below (model limit). "
+                    + "If the task refers to content you cannot see, follow only the visible text; do not invent facts from later pages or sections.\n\n"
+                    + rawMaterial.substring(0, customPromptMaterialMaxChars);
+        } else {
+            materialForOrchestrator = rawMaterial;
+        }
         String cacheKey = buildCustomPromptCacheKey(
-                profile,
+                profile.getId(),
                 normalizedLanguage,
                 normalizedCreativityMode,
-                material,
+                materialForOrchestrator,
                 taskPrompt
         );
         CustomPromptResponse cached = readCachedCustomPrompt(cacheKey);
@@ -193,7 +213,8 @@ public class AdaptationService {
                 - Follow the Teacher request to the AI exactly in scope: include every requested section, format, bullet count, and constraint.
                 - Ground the adaptation in the Teacher-provided material. Do not invent facts, page numbers, quotes, or curriculum details not present in the material unless the task explicitly asks for generic examples.
                 - If the task and material conflict, treat the material as the source of truth and only add clearly-labelled assumptions when unavoidable.
-                - Preserve the narrative point of view used in the Teacher-provided material (for example, if the material speaks in first person, do not switch to third person; if it is written about the student in third person, do not rewrite as first person).
+                - Preserve the narrative point of view used in the Teacher-provided material (for example, keep first-person, second-person, or third-person voice as-is; do not rewrite "I..." text as "she/he..." or "you...", and do not rewrite "you..." instructions as "the student..." or "I...").
+                - Language target: follow the LANGUAGE section above for all teacher-facing content; do not mix English and Georgian in the same output unless the teacher explicitly asked for bilingual text.
                 - All suggestions must be realistically implementable in a classroom.
                 - Everything must be tailored to this specific learner and their needs.
                 - Show clear scaffolding and differentiation (easier → more complex).
@@ -224,7 +245,7 @@ public class AdaptationService {
                 safeString(profile.getAccommodations()),
                 safeString(profile.getNotesForAi()),
                 conditionSpecificGuidelines(profile.getPrimaryCondition()),
-                safeString(material),
+                materialForOrchestrator,
                 safeString(taskPrompt)
         );
 
@@ -244,7 +265,7 @@ public class AdaptationService {
                     profile,
                     normalizedLanguage,
                     normalizedCreativityMode,
-                    material,
+                    materialForOrchestrator,
                     taskPrompt,
                     prompt,
                     generationSystemPrompt,
@@ -740,16 +761,26 @@ public class AdaptationService {
         ));
     }
 
-    private static String buildCustomPromptCacheKey(StudentProfile profile,
-                                                    String normalizedLanguage,
-                                                    String normalizedCreativityMode,
-                                                    String material,
-                                                    String taskPrompt) {
-        return safeString(String.valueOf(profile.getId()))
+    private String buildCustomPromptCacheKey(long profileId,
+                                             String normalizedLanguage,
+                                             String normalizedCreativityMode,
+                                             String materialForOrchestrator,
+                                             String taskPrompt) {
+        return safeString(String.valueOf(profileId))
                 + "|" + safeString(normalizedLanguage)
                 + "|" + safeString(normalizedCreativityMode)
-                + "|" + safeString(material)
-                + "|" + safeString(taskPrompt);
+                + "|" + sha256Hex(safeString(materialForOrchestrator))
+                + "|" + sha256Hex(safeString(taskPrompt));
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 not available", ex);
+        }
     }
 
     private static String normalizeCreativityMode(String creativityMode) {

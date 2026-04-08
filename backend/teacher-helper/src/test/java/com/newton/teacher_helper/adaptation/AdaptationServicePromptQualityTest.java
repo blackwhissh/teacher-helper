@@ -31,7 +31,8 @@ class AdaptationServicePromptQualityTest {
                 mock(StudentProfileRepository.class),
                 mock(CustomPromptAgentOrchestrator.class),
                 3,
-                0
+                0,
+                16000
         );
 
         UnitPlan unitPlan = new UnitPlan();
