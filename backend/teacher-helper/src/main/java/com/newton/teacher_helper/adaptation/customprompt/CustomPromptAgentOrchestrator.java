@@ -284,6 +284,21 @@ public class CustomPromptAgentOrchestrator {
             String fullUserPromptContext,
             StudentProfile profile
     ) {
+        boolean hasProfile = profile != null;
+        String pCond = hasProfile ? safeString(profile.getPrimaryCondition()) : "(not provided)";
+        String pProg = hasProfile ? safeString(profile.getProgram()) : "(not provided)";
+        String pGrade = hasProfile ? safeString(profile.getGradeYear()) : "(not provided)";
+        String pStrengths = hasProfile ? safeString(profile.getStrengths()) : "(not provided)";
+        String pInterests = hasProfile ? safeString(profile.getInterests()) : "(not provided)";
+        String pStyles = hasProfile ? safeString(profile.getLearningStyles()) : "(not provided)";
+        String pAcc = hasProfile ? safeString(profile.getAccommodations()) : "(not provided)";
+        String pNotes = hasProfile ? safeString(profile.getNotesForAi()) : "(not provided)";
+        String profileGateRule = hasProfile
+                ? ""
+                : """
+                - No student profile was provided: do not fail solely for missing personalized interests or diagnosis-specific tailoring; still require task fidelity, grounding, language, POV, and broadly sound inclusive scaffolding.
+                """;
+
         String judgeSystem = """
                 You are an expert verifier for teacher-assistant outputs.
                 You will check whether the candidate output fully satisfies the requirements and constraints.
@@ -306,6 +321,7 @@ public class CustomPromptAgentOrchestrator {
                 - Grounding: where the task refers to the material, the candidate must not invent facts, quotes, or requirements absent from TeacherProvidedMaterial unless the task clearly allows generic examples.
                 - Narrative point of view: preserve the person/voice used in the TeacherProvidedMaterial (e.g., keep first-person, second-person, or third-person narration as-is; do not change "I..." to "she/he..." or "you...", and do not change "you..." instructions to "the student..." or "I...").
                 - Language target: all teacher-facing content must match OutputLanguageNormalized (EN vs KA). Flag unexplained mixing of English and Georgian in the candidate unless the task explicitly requested bilingual output.
+                %s
                 - It must satisfy the adaptation quality rubric from the original prompt (fit to learner, scaffolding progression,
                   emotional safety, motivation/relevance, cultural/linguistic accessibility, and alignment with learning goals/assessment purpose).
                 - Candidate must directly start with the requested teacher-facing content and end immediately after it.
@@ -349,14 +365,15 @@ public class CustomPromptAgentOrchestrator {
                 }
                 """.formatted(
                 safeString(preferredLanguageNormalized),
-                safeString(profile.getPrimaryCondition()),
-                safeString(profile.getProgram()),
-                safeString(profile.getGradeYear()),
-                safeString(profile.getStrengths()),
-                safeString(profile.getInterests()),
-                safeString(profile.getLearningStyles()),
-                safeString(profile.getAccommodations()),
-                safeString(profile.getNotesForAi()),
+                profileGateRule,
+                pCond,
+                pProg,
+                pGrade,
+                pStrengths,
+                pInterests,
+                pStyles,
+                pAcc,
+                pNotes,
                 safeString(material),
                 safeString(taskPrompt),
                 safeString(fullUserPromptContext),

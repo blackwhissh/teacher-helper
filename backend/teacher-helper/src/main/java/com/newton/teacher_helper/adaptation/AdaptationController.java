@@ -63,11 +63,14 @@ public class AdaptationController {
             return ResponseEntity.status(401).build();
         }
 
-        StudentProfile profile = studentProfileRepository.findById(request.studentProfileId())
-                .filter(p -> p.getTeacherId().equals(currentUser.getId()))
-                .orElse(null);
-        if (profile == null) {
-            return ResponseEntity.badRequest().build();
+        StudentProfile profile = null;
+        if (request.studentProfileId() != null) {
+            profile = studentProfileRepository.findById(request.studentProfileId())
+                    .filter(p -> p.getTeacherId().equals(currentUser.getId()))
+                    .orElse(null);
+            if (profile == null) {
+                return ResponseEntity.badRequest().build();
+            }
         }
 
         CustomPromptResponse body = adaptationService.runCustomPrompt(
@@ -91,16 +94,19 @@ public class AdaptationController {
             return ResponseEntity.status(401).build();
         }
 
-        StudentProfile profile = studentProfileRepository.findById(request.studentProfileId())
-                .filter(p -> p.getTeacherId().equals(currentUser.getId()))
-                .orElse(null);
-        if (profile == null) {
-            return ResponseEntity.badRequest().build();
+        StudentProfile profile = null;
+        if (request.studentProfileId() != null) {
+            profile = studentProfileRepository.findById(request.studentProfileId())
+                    .filter(p -> p.getTeacherId().equals(currentUser.getId()))
+                    .orElse(null);
+            if (profile == null) {
+                return ResponseEntity.badRequest().build();
+            }
         }
 
         CustomPromptResponse response = new CustomPromptResponse(
-                profile.getId(),
-                profile.getStudentName(),
+                profile != null ? profile.getId() : null,
+                profile != null ? profile.getStudentName() : null,
                 request.preferredLanguage(),
                 request.taskPrompt(),
                 request.generatedContent(),
@@ -110,13 +116,16 @@ public class AdaptationController {
 
         try {
             byte[] pdf = adaptationPdfService.generateCustomPromptPdf(response);
-            String filename = "custom-prompt-" + profile.getId() + ".pdf";
+            String filename = profile != null
+                    ? "custom-prompt-" + profile.getId() + ".pdf"
+                    : "custom-prompt.pdf";
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                     .contentType(MediaType.APPLICATION_PDF)
                     .body(pdf);
         } catch (Exception ex) {
-            log.error("Failed to generate custom prompt PDF for profileId={}", profile.getId(), ex);
+            log.error("Failed to generate custom prompt PDF for profileId={}",
+                    profile != null ? profile.getId() : null, ex);
             return ResponseEntity.internalServerError().build();
         }
     }

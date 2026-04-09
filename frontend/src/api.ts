@@ -227,7 +227,7 @@ export interface AdaptInternalUnitRequest {
 }
 
 export interface CustomPromptRequest {
-  studentProfileId: number
+  studentProfileId?: number | null
   preferredLanguage?: string
   creativityMode?: 'strict' | 'balanced' | 'creative'
   material: string
@@ -271,7 +271,7 @@ export interface AdaptInternalUnitResponse {
 }
 
 export interface CustomPromptResponse {
-  studentProfileId: number
+  studentProfileId: number | null
   studentName: string | null
   preferredLanguage: string
   taskPrompt: string
@@ -290,7 +290,7 @@ export interface CustomPromptVerificationReport {
 }
 
 export interface CustomPromptPdfRequest {
-  studentProfileId: number
+  studentProfileId?: number | null
   preferredLanguage?: string
   taskPrompt?: string
   generatedContent: string

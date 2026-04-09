@@ -22,7 +22,7 @@ public final class AdaptationDtos {
     }
 
     public record CustomPromptRequest(
-            @NotNull Long studentProfileId,
+            Long studentProfileId,
             String preferredLanguage,
             String creativityMode,
             @NotEmpty String material,
@@ -42,7 +42,7 @@ public final class AdaptationDtos {
     }
 
     public record CustomPromptPdfRequest(
-            @NotNull Long studentProfileId,
+            Long studentProfileId,
             String preferredLanguage,
             String taskPrompt,
             @NotEmpty String generatedContent

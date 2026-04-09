@@ -139,7 +139,13 @@ public class AdaptationService {
                                                 String taskPrompt) {
         Instant start = Instant.now();
         String correlationId = UUID.randomUUID().toString();
-        String normalizedLanguage = normalizeLanguage(preferredLanguage, profile.getPreferredLanguage());
+        boolean hasProfile = profile != null;
+        Long responseProfileId = hasProfile ? profile.getId() : null;
+        String responseStudentName = hasProfile ? profile.getStudentName() : null;
+        String normalizedLanguage = normalizeLanguage(
+                preferredLanguage,
+                hasProfile ? profile.getPreferredLanguage() : null
+        );
         boolean outputGeorgian = "KA".equals(normalizedLanguage);
         String languageRule = outputGeorgian
                 ? """
@@ -169,7 +175,7 @@ public class AdaptationService {
             materialForOrchestrator = rawMaterial;
         }
         String cacheKey = buildCustomPromptCacheKey(
-                profile.getId(),
+                responseProfileId,
                 normalizedLanguage,
                 normalizedCreativityMode,
                 materialForOrchestrator,
@@ -182,13 +188,36 @@ public class AdaptationService {
             return cached;
         }
 
+        String roleAndScope = hasProfile
+                ? """
+                You will generate adapted materials for ONE specific special-needs student.
+
+                ALWAYS treat the student profile as primary. Do not give generic advice.
+                """
+                : """
+                No student profile was selected. Do not invent a named learner, student name, or specific diagnosis.
+
+                Produce teacher-ready materials from the material and task using sound inclusive-education practices.
+                Keep accommodations and examples general enough for any teacher to apply when relevant; do not claim to know an individual learner.
+                """;
+        String tailoringRule = hasProfile
+                ? "- Everything must be tailored to this specific learner and their needs."
+                : "- Without a named learner, keep differentiation general and clearly optional for the teacher to target as needed.";
+        String rubricFit = hasProfile
+                ? "- Fit to this learner profile (age, grade, current skills, diagnosis, strengths)."
+                : "- Fit to inclusive classroom practice (no invented personal traits or interests).";
+        String rubricMotivation = hasProfile
+                ? "- Motivation and relevance through the learner's interests and authentic contexts."
+                : "- Motivation and relevance through accessible, culturally inclusive contexts (no invented personal interests).";
+        String rubricLinguistic = hasProfile
+                ? "- Cultural and linguistic accessibility for this student's language profile."
+                : "- Cultural and linguistic accessibility appropriate to the task and material.";
+
         String prompt = """
                 %s
 
                 You are an expert in inclusive education and IB curriculum design.
-                You will generate adapted materials for ONE specific special-needs student.
-
-                ALWAYS treat the student profile as primary. Do not give generic advice.
+                %s
 
                 Student Profile (sanitized):
                 - Condition: %s
@@ -216,7 +245,7 @@ public class AdaptationService {
                 - Preserve the narrative point of view used in the Teacher-provided material (for example, keep first-person, second-person, or third-person voice as-is; do not rewrite "I..." text as "she/he..." or "you...", and do not rewrite "you..." instructions as "the student..." or "I...").
                 - Language target: follow the LANGUAGE section above for all teacher-facing content; do not mix English and Georgian in the same output unless the teacher explicitly asked for bilingual text.
                 - All suggestions must be realistically implementable in a classroom.
-                - Everything must be tailored to this specific learner and their needs.
+                %s
                 - Show clear scaffolding and differentiation (easier → more complex).
                 - Make instructions concrete, step-by-step, and teacher-ready.
                 - Explicitly build in supports, accommodations, and access to assessment.
@@ -225,28 +254,33 @@ public class AdaptationService {
                 - Start directly with the requested content and end right after the last useful line.
                 
                 ADAPTATION QUALITY RUBRIC (APPLY TO ALL OUTPUT):
-                - Fit to this learner profile (age, grade, current skills, diagnosis, strengths).
+                %s
                 - Manageable cognitive load and clear, short, numbered instruction steps.
                 - Scaffolding sequence (prior knowledge → guided practice → independent practice).
                 - Emotional safety (early wins, supportive wording, low-stakes retries).
-                - Motivation and relevance through the learner's interests and authentic contexts.
-                - Cultural and linguistic accessibility for this student's language profile.
+                %s
+                %s
                 - Alignment with target learning goals and assessment purpose.
                 
                 Silently revise your response until it satisfies all rubric dimensions.
                 """.formatted(
                 languageRule,
-                safeString(profile.getPrimaryCondition()),
-                safeString(profile.getProgram()),
-                safeString(profile.getGradeYear()),
-                safeString(profile.getStrengths()),
-                safeString(profile.getInterests()),
-                safeString(profile.getLearningStyles()),
-                safeString(profile.getAccommodations()),
-                safeString(profile.getNotesForAi()),
-                conditionSpecificGuidelines(profile.getPrimaryCondition()),
+                roleAndScope,
+                hasProfile ? safeString(profile.getPrimaryCondition()) : "(not provided)",
+                hasProfile ? safeString(profile.getProgram()) : "(not provided)",
+                hasProfile ? safeString(profile.getGradeYear()) : "(not provided)",
+                hasProfile ? safeString(profile.getStrengths()) : "(not provided)",
+                hasProfile ? safeString(profile.getInterests()) : "(not provided)",
+                hasProfile ? safeString(profile.getLearningStyles()) : "(not provided)",
+                hasProfile ? safeString(profile.getAccommodations()) : "(not provided)",
+                hasProfile ? safeString(profile.getNotesForAi()) : "(not provided)",
+                conditionSpecificGuidelines(hasProfile ? profile.getPrimaryCondition() : null),
                 materialForOrchestrator,
-                safeString(taskPrompt)
+                safeString(taskPrompt),
+                tailoringRule,
+                rubricFit,
+                rubricMotivation,
+                rubricLinguistic
         );
 
         String generationSystemPrompt = """
@@ -275,8 +309,8 @@ public class AdaptationService {
 
             if (gateResult.verificationReport().passed()) {
                 CustomPromptResponse response = new CustomPromptResponse(
-                        profile.getId(),
-                        profile.getStudentName(),
+                        responseProfileId,
+                        responseStudentName,
                         normalizedLanguage,
                         safeString(taskPrompt),
                         safeString(gateResult.generatedContent()),
@@ -296,8 +330,8 @@ public class AdaptationService {
                     gateResult.verificationReport() != null ? gateResult.verificationReport().attempts() : 0,
                     Duration.between(start, Instant.now()).toMillis());
             return new CustomPromptResponse(
-                    profile.getId(),
-                    profile.getStudentName(),
+                    responseProfileId,
+                    responseStudentName,
                     normalizedLanguage,
                     safeString(taskPrompt),
                     null,
@@ -307,7 +341,7 @@ public class AdaptationService {
         } catch (Exception ex) {
             log.error(
                     "Gemini runCustomPrompt failed. profileId={}, language={}, materialLength={}, taskPromptLength={}",
-                    profile.getId(),
+                    responseProfileId,
                     normalizedLanguage,
                     material != null ? material.length() : 0,
                     taskPrompt != null ? taskPrompt.length() : 0,
@@ -316,8 +350,8 @@ public class AdaptationService {
             log.info("customPrompt.completed correlationId={} passed=false durationMs={}",
                     correlationId, Duration.between(start, Instant.now()).toMillis());
             return new CustomPromptResponse(
-                    profile.getId(),
-                    profile.getStudentName(),
+                    responseProfileId,
+                    responseStudentName,
                     normalizedLanguage,
                     safeString(taskPrompt),
                     null,
@@ -761,12 +795,12 @@ public class AdaptationService {
         ));
     }
 
-    private String buildCustomPromptCacheKey(long profileId,
+    private String buildCustomPromptCacheKey(Long profileId,
                                              String normalizedLanguage,
                                              String normalizedCreativityMode,
                                              String materialForOrchestrator,
                                              String taskPrompt) {
-        return safeString(String.valueOf(profileId))
+        return safeString(profileId == null ? "none" : String.valueOf(profileId))
                 + "|" + safeString(normalizedLanguage)
                 + "|" + safeString(normalizedCreativityMode)
                 + "|" + sha256Hex(safeString(materialForOrchestrator))

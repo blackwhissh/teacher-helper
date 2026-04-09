@@ -195,13 +195,18 @@ export const translations: Record<Lang, Record<string, string>> = {
     deleteAdaptation: 'Delete this adaptation',
     customPromptsTitle: 'Custom prompts for adapted materials',
     customPromptsDescription:
-      'Paste any material (homework, unit text, book excerpt, etc.) and ask the AI to generate lesson plans, homework, or other resources tailored to a specific special student.',
+      'Paste any material (homework, unit text, book excerpt, etc.) and ask the AI to generate lesson plans, homework, or other resources. Optionally pick a special student profile for a more personalized adaptation.',
     customTabTitle: 'Custom prompts (any material)',
     customTabDescription:
-      'Paste book chapters, homework text, or any content, then tell the AI what to generate. Results are adapted to the selected special student.',
+      'Paste book chapters, homework text, or any content, then tell the AI what to generate. Optionally select a special student for a tailored adaptation, or leave none selected for general inclusive guidance.',
     tabUnitAdaptation: 'Adapt unit / assignment',
     tabCustomPrompts: 'Custom prompts',
-    customStudentForPrompt: 'Special student for this prompt',
+    customStudentForPrompt: 'Special student (optional)',
+    customStudentForPromptHelp:
+      'Choose a profile to tailor output to that learner, or leave “no specific student” for general inclusive-education suggestions.',
+    customNoSpecificStudent: 'No specific student',
+    customPromptNoProfilesHint:
+      'You have no saved student profiles yet. You can still run a custom prompt; create profiles later if you want personalized adaptations.',
     customMaterial: 'Material to base the AI on',
     customMaterialPlaceholder:
       'Paste any text here: a unit description, homework sheet, book excerpt, article, etc.',
@@ -209,9 +214,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     customTaskPromptPlaceholder:
       'Example: "Create a 12-lesson plan", "Generate 10 homework questions with scaffolds", "Design a project outline", etc.',
     runCustomPrompt: 'Run custom prompt',
-    customResult: 'AI-generated result (adapted to this student)',
+    customResult: 'AI-generated result',
     downloadingPdf: 'Downloading PDF…',
-    customStudentRequired: 'Select a special student for the custom prompt.',
     customMaterialRequired: 'Paste some material for the AI to use.',
     customTaskPromptRequired: 'Describe what you want the AI to generate.',
     customCreativityMode: 'Generation mode',
@@ -228,9 +232,9 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptDyslexiaAdaptationTitle: 'Adapt text for a student with dyslexia',
     promptDyslexiaAdaptationDescription:
       'Use structured, simplified text and clear formatting guidelines for learners with dyslexia.',
-    promptSimplifyTextTitle: 'Simplify / rewrite the text',
-    promptVocabularyGlossaryTitle: 'Create a student-friendly glossary',
-    promptGuidedQuestionsTitle: 'Guided reading questions (low text load)',
+    promptGlossaryTitle: 'Glossary',
+    promptAdaptTextTitle: 'Adapt text',
+    promptExercisesTitle: 'Exercises',
     promptAlternativeAssessmentTitle: 'Alternative assessment formats',
     promptStepByStepTitle: 'Step-by-step task breakdown',
     promptGraphicOrganizersTitle: 'Visual / graphic organizers',
@@ -438,13 +442,18 @@ export const translations: Record<Lang, Record<string, string>> = {
     deleteAdaptation: 'ამ ადაპტაციის წაშლა',
     customPromptsTitle: 'მორგებული მოთხოვნები ადაპტირებული მასალებისთვის',
     customPromptsDescription:
-      'ჩასვით ნებისმიერი მასალა (დავალება, ერთეულის ტექსტი, წიგნის ამონარიდი და ა.შ.) და სთხოვეთ AI-ს შექმნას გაკვეთილების გეგმები, დავალებები ან სხვა რესურსები კონკრეტული სპეციალური მოსწავლისთვის.',
+      'ჩასვით ნებისმიერი მასალა (დავალება, ერთეულის ტექსტი, წიგნის ამონარიდი და ა.შ.) და სთხოვეთ AI-ს შექმნას გაკვეთილების გეგმები, დავალებები ან სხვა რესურსები. სურვილისამებრ აირჩიეთ სპეციალური მოსწავლის პროფილი უფრო პერსონალიზებული ადაპტაციისთვის.',
     customTabTitle: 'მორგებული მოთხოვნები (ნებისმიერი მასალა)',
     customTabDescription:
-      'ჩასვით წიგნის თავი, დავალების ტექსტი ან სხვა მასალა და აღწერეთ, რას უნდა შექმნას AI. შედეგი იქნება ამ მოსწავლეზე მორგებული.',
+      'ჩასვით წიგნის თავი, დავალების ტექსტი ან სხვა მასალა და აღწერეთ, რას უნდა შექმნას AI. სურვილისამებრ აირჩიეთ სპეციალური მოსწავლე უფრო მიზნობრივი ადაპტაციისთვის, ან დატოვეთ კონკრეტული მოსწავლის გარეშე ზოგადი ინკლუზიური რეკომენდაციებისთვის.',
     tabUnitAdaptation: 'გეგმის / დავალების ადაპტაცია',
     tabCustomPrompts: 'მორგებული მოთხოვნები',
-    customStudentForPrompt: 'სპეციალური მოსწავლე ამ მოთხოვნისთვის',
+    customStudentForPrompt: 'სპეციალური მოსწავლე (არასავალდებულო)',
+    customStudentForPromptHelp:
+      'აირჩიეთ პროფილი, რომ შედეგი იყოს ამ მოსწავლეზე მორგებული, ან დატოვეთ „კონკრეტული მოსწავლის გარეშე“ ზოგადი ინკლუზიური რეკომენდაციებისთვის.',
+    customNoSpecificStudent: 'კონკრეტული მოსწავლის გარეშე',
+    customPromptNoProfilesHint:
+      'შენახული სტუდენტის პროფილები ჯერ არ გაქვთ. მაინც შეგიძლიათ მორგებული მოთხოვნის გაშვება; პროფილები შეგიძლიათ მოგვიანებით შექმნათ პერსონალიზებული ადაპტაციისთვის.',
     customMaterial: 'მასალა, რაზეც AI დააყრდნობს პასუხს',
     customMaterialPlaceholder:
       'ჩასვით ნებისმიერი ტექსტი: გეგმის აღწერა, დავალების ფურცელი, წიგნის ამონარიდი, სტატია და ა.შ.',
@@ -452,9 +461,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     customTaskPromptPlaceholder:
       'მაგალითი: „შექმენი 12 გაკვეთილის გეგმა“, „დააგენერირე 10 დავალება საფეხუროვანი მხარდაჭერით“, „დააგეგმე პროექტის სტრუქტურა“ და ა.შ.',
     runCustomPrompt: 'მორგებული მოთხოვნის გაშვება',
-    customResult: 'AI-ს შედეგი (ამ მოსწავლეზე მორგებული)',
+    customResult: 'AI-ს შედეგი',
     downloadingPdf: 'PDF იტვირთება…',
-    customStudentRequired: 'აირჩიეთ სპეციალური მოსწავლე მორგებული მოთხოვნისთვის.',
     customMaterialRequired: 'ჩასვით მასალა, რაზეც AI უნდა დაყრდნოს პასუხი.',
     customTaskPromptRequired: 'აღწერეთ, რას სთხოვთ AI-ს შექმნას.',
     customCreativityMode: 'გენერაციის რეჟიმი',
@@ -471,9 +479,9 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptDyslexiaAdaptationTitle: 'ტექსტის ადაპტაცია დისლექსიის მქონე მოსწავლისთვის',
     promptDyslexiaAdaptationDescription:
       'მოთხოვნა ტექსტის გამარტივებაზე, სტრუქტურირებაზე და ვიზუალური/აუდიო მხარდაჭერის დამატებაზე დისლექსიის მქონე მოსწავლეებისთვის.',
-    promptSimplifyTextTitle: 'ტექსტის გამარტივება / გადაკეთება',
-    promptVocabularyGlossaryTitle: 'მოსწავლისთვის გასაგები ლექსიკონი',
-    promptGuidedQuestionsTitle: 'სასწავლო კითხვები მცირე ტექსტით',
+    promptGlossaryTitle: 'ლექსიკონი',
+    promptAdaptTextTitle: 'ტექსტის ადაპტაცია',
+    promptExercisesTitle: 'სავარჯიშოები',
     promptAlternativeAssessmentTitle: ' ალტერნატიული შეფასების ფორმატები',
     promptStepByStepTitle: 'დავალების ეტაპებად განაწილება',
     promptGraphicOrganizersTitle: 'ვიზუალური / გრაფიკული ორგანიზატორები',

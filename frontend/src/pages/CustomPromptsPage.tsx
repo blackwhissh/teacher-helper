@@ -89,7 +89,7 @@ Produce:
 - the glossary;
 - a concise list of teacher-facing formatting and assessment recommendations.`
 
-const SIMPLIFY_TEXT_PROMPT_EN = `Using the teacher-provided text above, rewrite it so it is accessible for a student with dyslexia.
+const ADAPT_TEXT_PROMPT_EN = `Using the teacher-provided text above, adapt the text for a student with dyslexia.
 
 Produce one continuous adapted version of the text and follow these rules:
 - Use short, clear sentences with one idea per sentence.
@@ -98,7 +98,7 @@ Produce one continuous adapted version of the text and follow these rules:
 - Keep the main learning ideas and key facts; remove or briefly summarize secondary details and complex side explanations.
 - Maintain a neutral, supportive tone that does not talk down to the student.`
 
-const VOCAB_GLOSSARY_PROMPT_EN = `From the text above, extract up to 15 key terms that might be challenging for a student with dyslexia.
+const GLOSSARY_PROMPT_EN = `From the text above, build a glossary for a student with dyslexia: extract up to 15 key terms that might be challenging for them.
 
 Create a student-friendly vocabulary support section with a clear table-style structure. For each term, provide:
 - the term,
@@ -107,7 +107,7 @@ Create a student-friendly vocabulary support section with a clear table-style st
 
 Order the terms from most important to least important for understanding this specific text.`
 
-const GUIDED_QUESTIONS_PROMPT_EN = `Using the text above, create 8–10 guided comprehension tasks designed for a student with dyslexia.
+const EXERCISES_PROMPT_EN = `Using the text above, create 8–10 exercises for a student with dyslexia that check understanding while keeping reading and writing load low.
 
 Follow these rules:
 - Use short, clear questions with minimal reading demand.
@@ -119,7 +119,7 @@ Follow these rules:
 - Include 1–2 tasks that can be answered mainly through pictures, diagrams, or symbols.
 - Avoid long answer options, complex wording, or tasks that require long written responses.
 
-Present the questions in a numbered list, clearly indicating the response format for each item.`
+Present the exercises in a numbered list, clearly indicating the response format for each item.`
 
 const ALTERNATIVE_ASSESSMENT_PROMPT_EN = `Design an assessment for the content above that is accessible to a student with dyslexia while still checking the same learning goals.
 
@@ -206,10 +206,10 @@ Use:
 - 2–3 practical, realistic suggestions for how parents can support their child at home (for example, reading aloud together, using audio, discussing pictures, or praising effort).`
 
 const READY_MADE_PROMPTS = [
+  { id: 'glossary', prompt: GLOSSARY_PROMPT_EN, titleKey: 'promptGlossaryTitle' },
+  { id: 'adaptText', prompt: ADAPT_TEXT_PROMPT_EN, titleKey: 'promptAdaptTextTitle' },
+  { id: 'exercises', prompt: EXERCISES_PROMPT_EN, titleKey: 'promptExercisesTitle' },
   { id: 'dyslexiaAdaptation', prompt: DYSLEXIA_ADAPTATION_PROMPT_EN, titleKey: 'promptDyslexiaAdaptationTitle' },
-  { id: 'simplifyText', prompt: SIMPLIFY_TEXT_PROMPT_EN, titleKey: 'promptSimplifyTextTitle' },
-  { id: 'vocabularyGlossary', prompt: VOCAB_GLOSSARY_PROMPT_EN, titleKey: 'promptVocabularyGlossaryTitle' },
-  { id: 'guidedQuestions', prompt: GUIDED_QUESTIONS_PROMPT_EN, titleKey: 'promptGuidedQuestionsTitle' },
   { id: 'alternativeAssessment', prompt: ALTERNATIVE_ASSESSMENT_PROMPT_EN, titleKey: 'promptAlternativeAssessmentTitle' },
   { id: 'stepByStep', prompt: STEP_BY_STEP_PROMPT_EN, titleKey: 'promptStepByStepTitle' },
   { id: 'graphicOrganizers', prompt: GRAPHIC_ORGANIZERS_PROMPT_EN, titleKey: 'promptGraphicOrganizersTitle' },
@@ -353,12 +353,6 @@ export function CustomPromptsPage() {
       hasExistingResult: Boolean(customResult?.trim()),
       profilesCount: profiles.length,
     })
-    if (!customStudentId) {
-      console.warn('[CustomPrompt][Generate] Validation failed: missing student profile')
-      setCustomError(t('customStudentRequired'))
-      console.groupEnd()
-      return
-    }
     if (!customMaterial.trim()) {
       console.warn('[CustomPrompt][Generate] Validation failed: missing material')
       setCustomError(t('customMaterialRequired'))
@@ -376,7 +370,7 @@ export function CustomPromptsPage() {
     setCustomSubmitting(true)
     try {
       const requestPayload = {
-        studentProfileId: customStudentId,
+        ...(customStudentId != null ? { studentProfileId: customStudentId } : {}),
         preferredLanguage,
         creativityMode,
         material: customMaterial,
@@ -408,13 +402,13 @@ export function CustomPromptsPage() {
   }
 
   const handleDownloadCustomPdf = async () => {
-    if (!customStudentId || !customResult?.trim()) {
+    if (!customResult?.trim()) {
       return
     }
     setDownloadingPdf(true)
     try {
       const pdfBlob = await downloadCustomPromptPdf({
-        studentProfileId: customStudentId,
+        ...(customStudentId != null ? { studentProfileId: customStudentId } : {}),
         preferredLanguage,
         taskPrompt: customTaskPrompt,
         generatedContent: customResult,
@@ -422,7 +416,8 @@ export function CustomPromptsPage() {
       const url = window.URL.createObjectURL(pdfBlob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `custom-prompt-${customStudentId}.pdf`
+      link.download =
+        customStudentId != null ? `custom-prompt-${customStudentId}.pdf` : 'custom-prompt.pdf'
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -450,8 +445,11 @@ export function CustomPromptsPage() {
             <form className="form-grid" onSubmit={handleCustomSubmit}>
               <div className="form-field" style={{ gridColumn: '1 / -1' }}>
                 <label className="form-label">{t('customStudentForPrompt')}</label>
+                <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: '0 0 0.5rem' }}>
+                  {t('customStudentForPromptHelp')}
+                </p>
                 {profiles.length === 0 ? (
-                  <p className="empty-state">{t('noProfiles')}</p>
+                  <p className="empty-state">{t('customPromptNoProfilesHint')}</p>
                 ) : (
                   <div
                     style={{
@@ -462,6 +460,25 @@ export function CustomPromptsPage() {
                       overflow: 'auto',
                     }}
                   >
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.35rem 0.25rem',
+                        cursor: 'pointer',
+                        borderBottom: '1px solid #f3f4f6',
+                        marginBottom: '0.35rem',
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="customStudent"
+                        checked={customStudentId === null}
+                        onChange={() => setCustomStudentId(null)}
+                      />
+                      <span style={{ fontWeight: 500 }}>{t('customNoSpecificStudent')}</span>
+                    </label>
                     {profiles.map((p) => (
                       <label
                         key={p.id}
@@ -664,7 +681,7 @@ export function CustomPromptsPage() {
                 <button
                   type="submit"
                   className="primary-button"
-                  disabled={customSubmitting || profiles.length === 0}
+                  disabled={customSubmitting}
                 >
                   {customSubmitting ? t('generatingWithGemini') : t('runCustomPrompt')}
                 </button>
