@@ -98,4 +98,36 @@ class CustomPromptDeterministicComplianceTest {
         List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
         assertTrue(issues.isEmpty(), issues::toString);
     }
+
+    @Test
+    void pointOfViewMismatch_englishSecondToThird_isDetected() {
+        String material = "You read the text and you underline two key words.";
+        String candidate = "The student reads the text and underlines two key words.";
+        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
+        assertTrue(issues.stream().anyMatch(s -> s.toLowerCase().contains("point-of-view mismatch")));
+    }
+
+    @Test
+    void pointOfViewSame_englishFirstWithContractions_hasNoIssue() {
+        String material = "I'm reading and I've already found the main idea.";
+        String candidate = "I'd summarize it and I'll write my answer next.";
+        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
+        assertTrue(issues.isEmpty(), issues::toString);
+    }
+
+    @Test
+    void pointOfViewMismatch_georgianSecondToFirst_isDetected() {
+        String material = "შენ წაიკითხე ტექსტი და შენს რვეულში პასუხი დაწერე.";
+        String candidate = "მე წავიკითხე ტექსტი და ჩემს რვეულში პასუხი დავწერე.";
+        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        assertTrue(issues.stream().anyMatch(s -> s.toLowerCase().contains("point-of-view mismatch")));
+    }
+
+    @Test
+    void pointOfViewSame_georgianThirdPerson_hasNoIssue() {
+        String material = "ის კლასში შევიდა და მან სავარჯიშო შეასრულა.";
+        String candidate = "ისინი დაბრუნდნენ და მათ დავალება შეასრულეს.";
+        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        assertTrue(issues.isEmpty(), issues::toString);
+    }
 }

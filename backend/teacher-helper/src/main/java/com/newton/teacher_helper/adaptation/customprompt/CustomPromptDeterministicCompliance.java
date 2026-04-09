@@ -186,7 +186,7 @@ public final class CustomPromptDeterministicCompliance {
     }
 
     private static Person dominantPerson(String text, String preferredLanguageNormalized) {
-        String normalized = " " + text.toLowerCase(Locale.ROOT) + " ";
+        String normalized = text.toLowerCase(Locale.ROOT);
         String mode = safeString(preferredLanguageNormalized).toUpperCase(Locale.ROOT);
         int[] counts = ("KA".equals(mode) || countGeorgianLetters(text) > countAsciiLetters(text))
                 ? countGeorgianPersons(normalized)
@@ -215,26 +215,90 @@ public final class CustomPromptDeterministicCompliance {
     }
 
     private static int[] countEnglishPersons(String text) {
-        String[] first = {" i ", " me ", " my ", " mine ", " we ", " us ", " our ", " ours "};
-        String[] second = {" you ", " your ", " yours "};
-        String[] third = {" he ", " him ", " his ", " she ", " her ", " hers ", " they ", " them ", " their ", " theirs "};
-        return new int[]{countTokens(text, first), countTokens(text, second), countTokens(text, third)};
+        String[] firstPatterns = {
+                "(?<![\\p{L}'])i(?![\\p{L}'])",
+                "(?<![\\p{L}'])me(?![\\p{L}'])",
+                "(?<![\\p{L}'])my(?![\\p{L}'])",
+                "(?<![\\p{L}'])mine(?![\\p{L}'])",
+                "(?<![\\p{L}'])we(?![\\p{L}'])",
+                "(?<![\\p{L}'])us(?![\\p{L}'])",
+                "(?<![\\p{L}'])our(?![\\p{L}'])",
+                "(?<![\\p{L}'])ours(?![\\p{L}'])",
+                "(?<![\\p{L}'])i'm(?![\\p{L}'])",
+                "(?<![\\p{L}'])i'll(?![\\p{L}'])",
+                "(?<![\\p{L}'])i've(?![\\p{L}'])",
+                "(?<![\\p{L}'])i'd(?![\\p{L}'])",
+                "(?<![\\p{L}'])we're(?![\\p{L}'])",
+                "(?<![\\p{L}'])we'll(?![\\p{L}'])",
+                "(?<![\\p{L}'])we've(?![\\p{L}'])",
+                "(?<![\\p{L}'])we'd(?![\\p{L}'])"
+        };
+        String[] secondPatterns = {
+                "(?<![\\p{L}'])you(?![\\p{L}'])",
+                "(?<![\\p{L}'])your(?![\\p{L}'])",
+                "(?<![\\p{L}'])yours(?![\\p{L}'])",
+                "(?<![\\p{L}'])yourself(?![\\p{L}'])",
+                "(?<![\\p{L}'])yourselves(?![\\p{L}'])",
+                "(?<![\\p{L}'])you're(?![\\p{L}'])",
+                "(?<![\\p{L}'])you'll(?![\\p{L}'])",
+                "(?<![\\p{L}'])you've(?![\\p{L}'])",
+                "(?<![\\p{L}'])you'd(?![\\p{L}'])"
+        };
+        String[] thirdPatterns = {
+                "(?<![\\p{L}'])he(?![\\p{L}'])",
+                "(?<![\\p{L}'])him(?![\\p{L}'])",
+                "(?<![\\p{L}'])his(?![\\p{L}'])",
+                "(?<![\\p{L}'])himself(?![\\p{L}'])",
+                "(?<![\\p{L}'])she(?![\\p{L}'])",
+                "(?<![\\p{L}'])her(?![\\p{L}'])",
+                "(?<![\\p{L}'])hers(?![\\p{L}'])",
+                "(?<![\\p{L}'])herself(?![\\p{L}'])",
+                "(?<![\\p{L}'])they(?![\\p{L}'])",
+                "(?<![\\p{L}'])them(?![\\p{L}'])",
+                "(?<![\\p{L}'])their(?![\\p{L}'])",
+                "(?<![\\p{L}'])theirs(?![\\p{L}'])",
+                "(?<![\\p{L}'])themselves(?![\\p{L}'])",
+                "(?<![\\p{L}'])he's(?![\\p{L}'])",
+                "(?<![\\p{L}'])he'll(?![\\p{L}'])",
+                "(?<![\\p{L}'])he'd(?![\\p{L}'])",
+                "(?<![\\p{L}'])she's(?![\\p{L}'])",
+                "(?<![\\p{L}'])she'll(?![\\p{L}'])",
+                "(?<![\\p{L}'])she'd(?![\\p{L}'])",
+                "(?<![\\p{L}'])they're(?![\\p{L}'])",
+                "(?<![\\p{L}'])they'll(?![\\p{L}'])",
+                "(?<![\\p{L}'])they've(?![\\p{L}'])",
+                "(?<![\\p{L}'])they'd(?![\\p{L}'])",
+                "(?<![\\p{L}'])student(?![\\p{L}'])",
+                "(?<![\\p{L}'])students(?![\\p{L}'])",
+                "(?<![\\p{L}'])learner(?![\\p{L}'])",
+                "(?<![\\p{L}'])learners(?![\\p{L}'])"
+        };
+        return new int[]{countRegex(text, firstPatterns), countRegex(text, secondPatterns), countRegex(text, thirdPatterns)};
     }
 
     private static int[] countGeorgianPersons(String text) {
-        String[] first = {" მე ", " ჩემი ", " ჩემ ", " ჩვენ ", " ჩვენი "};
-        String[] second = {" შენ ", " შენი ", " შენს ", " თქვენ ", " თქვენი ", " თქვენს "};
-        String[] third = {" ის ", " მისი ", " მას ", " მან ", " მათ ", " მათი ", " ისინი "};
-        return new int[]{countTokens(text, first), countTokens(text, second), countTokens(text, third)};
+        String[] firstPatterns = {
+                "(?<!\\p{L})მე(?!\\p{L})", "(?<!\\p{L})ჩვენ(?!\\p{L})", "(?<!\\p{L})ჩემი(?!\\p{L})",
+                "(?<!\\p{L})ჩემს(?!\\p{L})", "(?<!\\p{L})ჩემ(?!\\p{L})", "(?<!\\p{L})ჩვენი(?!\\p{L})", "(?<!\\p{L})ჩვენს(?!\\p{L})"
+        };
+        String[] secondPatterns = {
+                "(?<!\\p{L})შენ(?!\\p{L})", "(?<!\\p{L})თქვენ(?!\\p{L})", "(?<!\\p{L})შენი(?!\\p{L})",
+                "(?<!\\p{L})შენს(?!\\p{L})", "(?<!\\p{L})თქვენი(?!\\p{L})", "(?<!\\p{L})თქვენს(?!\\p{L})"
+        };
+        String[] thirdPatterns = {
+                "(?<!\\p{L})ის(?!\\p{L})", "(?<!\\p{L})ისინი(?!\\p{L})", "(?<!\\p{L})მისი(?!\\p{L})",
+                "(?<!\\p{L})მის(?!\\p{L})", "(?<!\\p{L})მას(?!\\p{L})", "(?<!\\p{L})მან(?!\\p{L})",
+                "(?<!\\p{L})მათი(?!\\p{L})", "(?<!\\p{L})მათ(?!\\p{L})", "(?<!\\p{L})იმან(?!\\p{L})"
+        };
+        return new int[]{countRegex(text, firstPatterns), countRegex(text, secondPatterns), countRegex(text, thirdPatterns)};
     }
 
-    private static int countTokens(String text, String[] tokens) {
+    private static int countRegex(String text, String[] patterns) {
         int c = 0;
-        for (String token : tokens) {
-            int idx = text.indexOf(token);
-            while (idx >= 0) {
+        for (String pattern : patterns) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern, java.util.regex.Pattern.UNICODE_CASE).matcher(text);
+            while (m.find()) {
                 c++;
-                idx = text.indexOf(token, idx + token.length());
             }
         }
         return c;
