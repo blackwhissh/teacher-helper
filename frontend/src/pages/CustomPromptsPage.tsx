@@ -241,9 +241,11 @@ export function CustomPromptsPage() {
   const [customVerificationReport, setCustomVerificationReport] = useState<CustomPromptVerificationReport | null>(null)
   const [selectedReadyPromptId, setSelectedReadyPromptId] = useState<string | null>(null)
 
-  const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
+  const [screenshotFiles, setScreenshotFiles] = useState<File[]>([])
   const [ocrRunning, setOcrRunning] = useState(false)
+  const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number } | null>(null)
   const [ocrError, setOcrError] = useState<string | null>(null)
+  const [ocrWarning, setOcrWarning] = useState<string | null>(null)
 
   const handleApplyReadyMadePrompt = (id: string, content: string) => {
     setSelectedReadyPromptId(id)
@@ -255,60 +257,95 @@ export function CustomPromptsPage() {
   }
 
   const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null
-    setScreenshotFile(file)
+    const list = e.target.files ? Array.from(e.target.files) : []
+    const images = list.filter((f) => f.type.startsWith('image/'))
+    setScreenshotFiles(images)
     setOcrError(null)
+    setOcrWarning(null)
+    e.target.value = ''
   }
 
   const handleExtractTextFromScreenshot = async () => {
-    if (!screenshotFile) {
+    if (screenshotFiles.length === 0) {
       setOcrError(t('screenshotRequired'))
       return
     }
 
-    console.log('[OCR] Starting OCR for screenshot', {
-      name: screenshotFile.name,
-      size: screenshotFile.size,
-      type: screenshotFile.type,
+    const recognizeOpts = {
+      // Allow Latin (for English) + Georgian mkhedruli letters and common punctuation.
+      tessedit_char_whitelist:
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ.,;:!?\"'()[]{}-–—«»",
+      tessedit_pageseg_mode: '6' as const,
+      user_defined_dpi: '300',
+    }
+
+    console.log('[OCR] Starting OCR batch', {
+      count: screenshotFiles.length,
+      names: screenshotFiles.map((f) => f.name),
     })
 
     setOcrRunning(true)
     setOcrError(null)
+    setOcrWarning(null)
+
+    const textsInOrder: string[] = []
+    let emptyCount = 0
+
     try {
       const worker = await getOcrWorker()
 
-      console.log('[OCR] Worker ready, starting recognize()')
+      for (let i = 0; i < screenshotFiles.length; i++) {
+        const file = screenshotFiles[i]
+        setOcrProgress({ current: i + 1, total: screenshotFiles.length })
 
-      const {
-        data: { text },
-      } = await worker.recognize(
-        screenshotFile,
-        {},
-        {
-          // Allow Latin (for English) + Georgian mkhedruli letters and common punctuation.
-          // Force a single uniform block of text with a reasonable DPI hint.
-          tessedit_char_whitelist:
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ.,;:!?\"'()[]{}-–—«»",
-          tessedit_pageseg_mode: '6',
-          user_defined_dpi: '300',
+        console.log('[OCR] recognize() start', {
+          index: i + 1,
+          of: screenshotFiles.length,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+        })
+
+        const {
+          data: { text },
+        } = await worker.recognize(file, {}, recognizeOpts)
+
+        const cleaned = text?.trim() ?? ''
+        if (!cleaned) {
+          emptyCount += 1
+          console.log('[OCR] No text in image', { index: i + 1, name: file.name })
+          textsInOrder.push('')
+        } else {
+          textsInOrder.push(cleaned)
         }
-      )
+      }
 
-      console.log('[OCR] recognize() completed')
+      const merged = textsInOrder
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0)
+        .join('\n\n')
 
-      const cleaned = text?.trim() ?? ''
-      if (!cleaned) {
-        console.log('[OCR] No text found in image')
+      if (!merged) {
         setOcrError(t('screenshotNoTextFound'))
         return
       }
 
-      console.log('[OCR] Text extracted, updating customMaterial')
+      if (emptyCount > 0) {
+        setOcrWarning(
+          t('screenshotPartialNoText').replace('{count}', String(emptyCount))
+        )
+      }
+
+      console.log('[OCR] Batch complete', {
+        images: screenshotFiles.length,
+        emptyCount,
+        mergedLength: merged.length,
+      })
 
       setCustomMaterial((prev) => {
         const existing = prev.trim()
-        if (!existing) return cleaned
-        return `${existing}\n\n${cleaned}`
+        if (!existing) return merged
+        return `${existing}\n\n${merged}`
       })
     } catch (err) {
       console.error('[OCR] Error during OCR', err)
@@ -316,6 +353,7 @@ export function CustomPromptsPage() {
     } finally {
       console.log('[OCR] Finished OCR flow')
       setOcrRunning(false)
+      setOcrProgress(null)
     }
   }
 
@@ -373,8 +411,12 @@ export function CustomPromptsPage() {
     setCustomVerificationReport(null)
     setCustomSubmitting(true)
     try {
+      const studentProfileIdForApi =
+        typeof customStudentId === 'number' && Number.isFinite(customStudentId)
+          ? customStudentId
+          : null
       const requestPayload = {
-        ...(customStudentId != null ? { studentProfileId: customStudentId } : {}),
+        studentProfileId: studentProfileIdForApi,
         preferredLanguage,
         creativityMode,
         material: customMaterial,
@@ -389,6 +431,8 @@ export function CustomPromptsPage() {
       if (result.errorMessage) {
         console.warn('[CustomPrompt][Generate] Response contains errorMessage', result.errorMessage)
         setCustomError(result.errorMessage)
+      } else {
+        setCustomError(null)
       }
       setCustomVerificationReport(result.verificationReport ?? null)
       setCustomResult(result.generatedContent ?? '')
@@ -411,8 +455,12 @@ export function CustomPromptsPage() {
     }
     setDownloadingPdf(true)
     try {
+      const pdfStudentProfileId =
+        typeof customStudentId === 'number' && Number.isFinite(customStudentId)
+          ? customStudentId
+          : null
       const pdfBlob = await downloadCustomPromptPdf({
-        ...(customStudentId != null ? { studentProfileId: customStudentId } : {}),
+        studentProfileId: pdfStudentProfileId,
         preferredLanguage,
         taskPrompt: customTaskPrompt,
         generatedContent: customResult,
@@ -421,7 +469,7 @@ export function CustomPromptsPage() {
       const link = document.createElement('a')
       link.href = url
       link.download =
-        customStudentId != null ? `custom-prompt-${customStudentId}.pdf` : 'custom-prompt.pdf'
+        pdfStudentProfileId != null ? `custom-prompt-${pdfStudentProfileId}.pdf` : 'custom-prompt.pdf'
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -538,23 +586,45 @@ export function CustomPromptsPage() {
                     <input
                       type="file"
                       accept="image/*"
+                      multiple
                       onChange={handleScreenshotChange}
                     />
                     <button
                       type="button"
                       className="secondary-button"
                       onClick={handleExtractTextFromScreenshot}
-                      disabled={ocrRunning || !screenshotFile}
+                      disabled={ocrRunning || screenshotFiles.length === 0}
                     >
-                      {ocrRunning ? t('screenshotExtracting') : t('screenshotExtractButton')}
+                      {ocrRunning && ocrProgress
+                        ? t('screenshotExtractingProgress')
+                            .replace('{current}', String(ocrProgress.current))
+                            .replace('{total}', String(ocrProgress.total))
+                        : ocrRunning
+                          ? t('screenshotExtracting')
+                          : t('screenshotExtractButton')}
                     </button>
                   </div>
+                  {screenshotFiles.length > 0 && (
+                    <p style={{ fontSize: '0.8rem', color: '#4b5563', margin: 0 }}>
+                      {screenshotFiles.length === 1
+                        ? t('screenshotSelectedOne')
+                        : t('screenshotSelectedMany').replace(
+                            '{count}',
+                            String(screenshotFiles.length)
+                          )}
+                    </p>
+                  )}
                   <p style={{ fontSize: '0.8rem', color: '#6b7280' }}>
                     {t('screenshotSectionHelp')}
                   </p>
                   {ocrError && (
                     <p className="error-text" style={{ margin: 0 }}>
                       {ocrError}
+                    </p>
+                  )}
+                  {ocrWarning && (
+                    <p style={{ margin: 0, fontSize: '0.85rem', color: '#b45309' }}>
+                      {ocrWarning}
                     </p>
                   )}
                 </div>
