@@ -259,7 +259,10 @@ export function CustomPromptsPage() {
   const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const list = e.target.files ? Array.from(e.target.files) : []
     const images = list.filter((f) => f.type.startsWith('image/'))
-    setScreenshotFiles(images)
+    // FileList order is inconsistent across browsers/OS (often reverse of selection order).
+    // Reverse so OCR runs first → last in the same order the user picked (or listed) files.
+    const ordered = images.length > 1 ? [...images].reverse() : images
+    setScreenshotFiles(ordered)
     setOcrError(null)
     setOcrWarning(null)
     e.target.value = ''
