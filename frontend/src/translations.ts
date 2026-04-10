@@ -389,7 +389,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     uploadPdfTitle: 'PDF სასწავლო გეგმის ატვირთვა',
     uploadPdfDescription:
       'ატვირთეთ IB MYP სასწავლო გეგმის PDF. პარსერი ამოიღებს სექციებს და შინაარსს.',
-    dropPdfHere: 'გადმოათრიეთ PDF აქ ან დააწკაპუნეთ არჩევისთვის',
+    dropPdfHere: 'მოათავსეთ PDF აქ ან დააწკაპუნეთ არჩევისთვის',
     pleaseSelectPdf: 'გთხოვთ აირჩიოთ PDF ფაილი.',
     uploading: 'იტვირთება…',
     uploadAndParse: 'ატვირთვა და დამუშავება',
@@ -498,7 +498,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptMultisensoryActivitiesTitle: 'მრავალსენსორული აქტივობების იდეები',
     promptParentNoteTitle: 'შენიშვნა მშობლებისთვის ადაპტირებულ დავალებაზე',
     screenshotSectionTitle: 'სქრინშოტები / სურათები სახელმძღვანელოდან (არასავალდებულო)',
-    screenshotDropzoneLead: 'გადმოათრიეთ სურათები აქ, ან აირჩიეთ ფაილები მოწყობილობიდან.',
+    screenshotDropzoneLead: 'მოათავსეთ სურათები აქ, ან აირჩიეთ ფაილები მოწყობილობიდან.',
     screenshotChooseFiles: 'სურათების არჩევა',
     screenshotClearFiles: 'არჩევის გასუფთავება',
     screenshotFileListLabel: 'არჩეული სურათები დამუშავების რიგით',
