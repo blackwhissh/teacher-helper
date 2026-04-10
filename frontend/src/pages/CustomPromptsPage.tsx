@@ -9,6 +9,75 @@ import {
 import { useLanguage } from '../LanguageContext'
 import '../components/Layout.css'
 
+type ScreenshotQueueItem = {
+  id: string
+  file: File
+}
+
+function newScreenshotItemId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `img-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
+}
+
+function screenshotItemsFromFiles(files: File[]): ScreenshotQueueItem[] {
+  return files.map((file) => ({ id: newScreenshotItemId(), file }))
+}
+
+type PickImagesWithOrderResult =
+  | { kind: 'ok'; files: File[] }
+  | { kind: 'cancelled' }
+  | { kind: 'fallback' }
+
+type ShowOpenFilePickerFn = (options: {
+  multiple?: boolean
+  types?: Array<{ description: string; accept: Record<string, string[]> }>
+}) => Promise<FileSystemFileHandle[]>
+
+/**
+ * Chromium-based browsers return handles in the order the user selected files.
+ * Fallback: caller uses <input type="file" multiple> (order is often alphabetical).
+ */
+async function pickImageFilesWithSelectionOrder(): Promise<PickImagesWithOrderResult> {
+  if (typeof window === 'undefined' || !window.isSecureContext) {
+    return { kind: 'fallback' }
+  }
+  const showOpen = (window as unknown as { showOpenFilePicker?: ShowOpenFilePickerFn })
+    .showOpenFilePicker
+  if (typeof showOpen !== 'function') {
+    return { kind: 'fallback' }
+  }
+  try {
+    const handles = await showOpen({
+      multiple: true,
+      types: [
+        {
+          description: 'Images',
+          accept: {
+            'image/jpeg': ['.jpg', '.jpeg', '.jpe'],
+            'image/png': ['.png'],
+            'image/gif': ['.gif'],
+            'image/webp': ['.webp'],
+            'image/bmp': ['.bmp'],
+            'image/tiff': ['.tif', '.tiff'],
+          },
+        },
+      ],
+    })
+    const files = await Promise.all(handles.map((h) => h.getFile()))
+    const images = files.filter((f) => f.type.startsWith('image/'))
+    return { kind: 'ok', files: images }
+  } catch (e) {
+    const err = e as DOMException
+    if (err?.name === 'AbortError') {
+      return { kind: 'cancelled' }
+    }
+    console.warn('[Screenshot] showOpenFilePicker failed', e)
+    return { kind: 'fallback' }
+  }
+}
+
 let ocrWorkerPromise: Promise<any> | null = null
 
 async function getOcrWorker() {
@@ -241,7 +310,7 @@ export function CustomPromptsPage() {
   const [customVerificationReport, setCustomVerificationReport] = useState<CustomPromptVerificationReport | null>(null)
   const [selectedReadyPromptId, setSelectedReadyPromptId] = useState<string | null>(null)
 
-  const [screenshotFiles, setScreenshotFiles] = useState<File[]>([])
+  const [screenshotFiles, setScreenshotFiles] = useState<ScreenshotQueueItem[]>([])
   const screenshotFileInputRef = useRef<HTMLInputElement>(null)
   const materialDragDepthRef = useRef(0)
   const [materialDragActive, setMaterialDragActive] = useState(false)
@@ -255,7 +324,10 @@ export function CustomPromptsPage() {
     setCustomTaskPrompt(content)
   }
 
-  const applyScreenshotFileSelection = (files: FileList | File[] | null) => {
+  /**
+   * Append images in the order given (selection order when using showOpenFilePicker on Chromium).
+   */
+  const appendScreenshotFiles = (files: FileList | File[] | null) => {
     if (!files || files.length === 0) {
       return
     }
@@ -264,8 +336,8 @@ export function CustomPromptsPage() {
     if (images.length === 0) {
       return
     }
-    // Keep browser order: first selected file → first in list → first OCR block appended to material.
-    setScreenshotFiles(images)
+    const newItems = screenshotItemsFromFiles(images)
+    setScreenshotFiles((prev) => [...prev, ...newItems])
     setOcrError(null)
     setOcrWarning(null)
     if (screenshotFileInputRef.current) {
@@ -274,7 +346,22 @@ export function CustomPromptsPage() {
   }
 
   const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    applyScreenshotFileSelection(e.target.files)
+    appendScreenshotFiles(e.target.files)
+  }
+
+  const handleScreenshotChooseClick = async () => {
+    const result = await pickImageFilesWithSelectionOrder()
+    if (result.kind === 'cancelled') {
+      return
+    }
+    if (result.kind === 'fallback') {
+      screenshotFileInputRef.current?.click()
+      return
+    }
+    if (result.files.length === 0) {
+      return
+    }
+    appendScreenshotFiles(result.files)
   }
 
   const handleClearScreenshotFiles = () => {
@@ -284,6 +371,24 @@ export function CustomPromptsPage() {
     if (screenshotFileInputRef.current) {
       screenshotFileInputRef.current.value = ''
     }
+  }
+
+  const moveScreenshotItem = (index: number, delta: -1 | 1) => {
+    setScreenshotFiles((prev) => {
+      const j = index + delta
+      if (j < 0 || j >= prev.length) {
+        return prev
+      }
+      const next = [...prev]
+      const a = next[index]
+      const b = next[j]
+      if (!a || !b) {
+        return prev
+      }
+      next[index] = b
+      next[j] = a
+      return next
+    })
   }
 
   const handleMaterialDragEnter = (e: React.DragEvent) => {
@@ -319,7 +424,7 @@ export function CustomPromptsPage() {
     e.stopPropagation()
     materialDragDepthRef.current = 0
     setMaterialDragActive(false)
-    applyScreenshotFileSelection(e.dataTransfer.files)
+    appendScreenshotFiles(e.dataTransfer.files)
   }
 
   const handleExtractTextFromScreenshot = async () => {
@@ -338,7 +443,7 @@ export function CustomPromptsPage() {
 
     console.log('[OCR] Starting OCR batch', {
       count: screenshotFiles.length,
-      names: screenshotFiles.map((f) => f.name),
+      names: screenshotFiles.map((q) => q.file.name),
     })
 
     setOcrRunning(true)
@@ -352,7 +457,7 @@ export function CustomPromptsPage() {
       const worker = await getOcrWorker()
 
       for (let i = 0; i < screenshotFiles.length; i++) {
-        const file = screenshotFiles[i]
+        const file = screenshotFiles[i].file
         setOcrProgress({ current: i + 1, total: screenshotFiles.length })
 
         console.log('[OCR] recognize() start', {
@@ -675,7 +780,7 @@ export function CustomPromptsPage() {
                         <button
                           type="button"
                           className="primary-button material-upload-choose-btn"
-                          onClick={() => screenshotFileInputRef.current?.click()}
+                          onClick={() => void handleScreenshotChooseClick()}
                           aria-describedby="customPromptScreenshotHelp"
                         >
                           {t('screenshotChooseFiles')}
@@ -701,13 +806,38 @@ export function CustomPromptsPage() {
                                 String(screenshotFiles.length)
                               )}
                         </p>
+                        {screenshotFiles.length > 1 && (
+                          <p className="material-upload-order-hint">{t('screenshotOrderHint')}</p>
+                        )}
                         <ol className="material-upload-file-list" aria-label={t('screenshotFileListLabel')}>
-                          {screenshotFiles.map((f, i) => (
-                            <li key={`${f.name}-${i}-${f.size}`}>
+                          {screenshotFiles.map((item, i) => (
+                            <li key={item.id}>
                               <span className="material-upload-file-order">{i + 1}</span>
-                              <span className="material-upload-file-name" title={f.name}>
-                                {f.name}
+                              <span className="material-upload-file-name" title={item.file.name}>
+                                {item.file.name}
                               </span>
+                              {screenshotFiles.length > 1 && (
+                                <div className="material-upload-file-reorder">
+                                  <button
+                                    type="button"
+                                    className="secondary-button material-upload-reorder-btn"
+                                    onClick={() => moveScreenshotItem(i, -1)}
+                                    disabled={ocrRunning || i === 0}
+                                    aria-label={t('screenshotMoveUp')}
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="secondary-button material-upload-reorder-btn"
+                                    onClick={() => moveScreenshotItem(i, 1)}
+                                    disabled={ocrRunning || i === screenshotFiles.length - 1}
+                                    aria-label={t('screenshotMoveDown')}
+                                  >
+                                    ↓
+                                  </button>
+                                </div>
+                              )}
                             </li>
                           ))}
                         </ol>

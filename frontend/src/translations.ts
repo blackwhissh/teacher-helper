@@ -242,12 +242,16 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptMultisensoryActivitiesTitle: 'Multi-sensory activity ideas',
     promptParentNoteTitle: 'Note to parents about the adapted task',
     screenshotSectionTitle: 'Screenshots from textbook (optional)',
-    screenshotDropzoneLead: 'Drag images here, or choose files from your device.',
+    screenshotDropzoneLead: 'Drag images here, or choose several photos at once (selection order is kept in Chrome, Edge, and other Chromium browsers).',
     screenshotChooseFiles: 'Choose images',
     screenshotClearFiles: 'Clear selection',
     screenshotFileListLabel: 'Selected images, processing order',
+    screenshotOrderHint:
+      'Use ↑ / ↓ to change processing order if it does not match your pages. Text is extracted from top to bottom.',
+    screenshotMoveUp: 'Move image up in processing order',
+    screenshotMoveDown: 'Move image down in processing order',
     screenshotSectionHelp:
-      'Upload one or more clear images of textbook content in English or Georgian. You can select several files at once; they are read in selection order (useful for page order) and the extracted text is appended to the material field.',
+      'Upload clear images (English or Georgian). With “Choose images”, Chromium-based browsers keep the order you pick files; elsewhere the classic file dialog may sort by name. Each new batch is added after images already listed. Adjust order with the arrows if needed. Drag-and-drop order depends on your device. Extracted text is appended to the material field.',
     screenshotExtractButton: 'Extract text from images',
     screenshotExtracting: 'Extracting text…',
     screenshotExtractingProgress: 'Extracting image {current} of {total}…',
@@ -498,12 +502,17 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptMultisensoryActivitiesTitle: 'მრავალსენსორული აქტივობების იდეები',
     promptParentNoteTitle: 'შენიშვნა მშობლებისთვის ადაპტირებულ დავალებაზე',
     screenshotSectionTitle: 'სქრინშოტები / სურათები სახელმძღვანელოდან (არასავალდებულო)',
-    screenshotDropzoneLead: 'მოათავსეთ სურათები აქ, ან აირჩიეთ ფაილები მოწყობილობიდან.',
+    screenshotDropzoneLead:
+      'მოათავსეთ სურათები აქ, ან აირჩიეთ რამდენიმე ერთდროულად — Chrome, Edge და სხვა Chromium ბრაუზერებში ინარჩუნებს არჩევის რიგს.',
     screenshotChooseFiles: 'სურათების არჩევა',
     screenshotClearFiles: 'არჩევის გასუფთავება',
     screenshotFileListLabel: 'არჩეული სურათები დამუშავების რიგით',
+    screenshotOrderHint:
+      'თუ რიგი არ ემთხვევა გვერდებს, გამოიყენეთ ↑ / ↓. ტექსტი იკითხება ზემოდან ქვემოთ.',
+    screenshotMoveUp: 'სურათის აწევა დამუშავების რიგში',
+    screenshotMoveDown: 'სურათის ჩამოწევა დამუშავების რიგში',
     screenshotSectionHelp:
-      'ატვირთეთ ერთი ან რამდენიმე მკაფიო სურათი სახელმძღვანელოს ტექსტით (ინგლისურად ან ქართულად). შეგიძლიათ ერთდროულად აირჩიოთ რამდენიმე ფაილი — ისინი იკითხება არჩევის რიგითობით (მოსახერხებელია გვერდების მიმდევრობისთვის) და ამოღებული ტექსტი დაემატება მასალის ველს.',
+      'ატვირთეთ მკაფიო სურათები (ინგლისურად ან ქართულად). „სურათების არჩევით“ Chromium-ზე რჩება ის რიგი, რომელითაც ირჩევთ ფაილებს; სხვა ბრაუზერში კლასიკური ფანჯარა ხშირად ალაგებს სახელით. თითო ახალი არჩევანი ემატება უკვე ჩამოთვლილის შემდეგ. საჭიროების შემთხვევაში დაარიგეთ ისრებით. გადმოთრევის რიგი მოწყობილობაზეა დამოკიდებული. ამოღებული ტექსტი დაემატება მასალის ველს.',
     screenshotExtractButton: 'ტექსტის ამოღება სურათებიდან',
     screenshotExtracting: 'ტექსტი იკითხება…',
     screenshotExtractingProgress: 'იკითხება სურათი {current} / {total}…',
