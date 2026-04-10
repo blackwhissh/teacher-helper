@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   downloadCustomPromptPdf,
   listStudentProfiles,
@@ -242,6 +242,9 @@ export function CustomPromptsPage() {
   const [selectedReadyPromptId, setSelectedReadyPromptId] = useState<string | null>(null)
 
   const [screenshotFiles, setScreenshotFiles] = useState<File[]>([])
+  const screenshotFileInputRef = useRef<HTMLInputElement>(null)
+  const materialDragDepthRef = useRef(0)
+  const [materialDragActive, setMaterialDragActive] = useState(false)
   const [ocrRunning, setOcrRunning] = useState(false)
   const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number } | null>(null)
   const [ocrError, setOcrError] = useState<string | null>(null)
@@ -249,23 +252,74 @@ export function CustomPromptsPage() {
 
   const handleApplyReadyMadePrompt = (id: string, content: string) => {
     setSelectedReadyPromptId(id)
-    setCustomTaskPrompt((prev) => {
-      const trimmed = prev.trim()
-      if (!trimmed) return content
-      return `${trimmed}\n\n${content}`
-    })
+    setCustomTaskPrompt(content)
+  }
+
+  const applyScreenshotFileSelection = (files: FileList | File[] | null) => {
+    if (!files || files.length === 0) {
+      return
+    }
+    const list = Array.from(files as FileList | File[])
+    const images = list.filter((f) => f.type.startsWith('image/'))
+    if (images.length === 0) {
+      return
+    }
+    // Keep browser order: first selected file → first in list → first OCR block appended to material.
+    setScreenshotFiles(images)
+    setOcrError(null)
+    setOcrWarning(null)
+    if (screenshotFileInputRef.current) {
+      screenshotFileInputRef.current.value = ''
+    }
   }
 
   const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const list = e.target.files ? Array.from(e.target.files) : []
-    const images = list.filter((f) => f.type.startsWith('image/'))
-    // FileList order is inconsistent across browsers/OS (often reverse of selection order).
-    // Reverse so OCR runs first → last in the same order the user picked (or listed) files.
-    const ordered = images.length > 1 ? [...images].reverse() : images
-    setScreenshotFiles(ordered)
+    applyScreenshotFileSelection(e.target.files)
+  }
+
+  const handleClearScreenshotFiles = () => {
+    setScreenshotFiles([])
     setOcrError(null)
     setOcrWarning(null)
-    e.target.value = ''
+    if (screenshotFileInputRef.current) {
+      screenshotFileInputRef.current.value = ''
+    }
+  }
+
+  const handleMaterialDragEnter = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (![...e.dataTransfer.types].includes('Files')) {
+      return
+    }
+    materialDragDepthRef.current += 1
+    setMaterialDragActive(true)
+  }
+
+  const handleMaterialDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    materialDragDepthRef.current -= 1
+    if (materialDragDepthRef.current <= 0) {
+      materialDragDepthRef.current = 0
+      setMaterialDragActive(false)
+    }
+  }
+
+  const handleMaterialDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if ([...e.dataTransfer.types].includes('Files')) {
+      e.dataTransfer.dropEffect = 'copy'
+    }
+  }
+
+  const handleMaterialDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    materialDragDepthRef.current = 0
+    setMaterialDragActive(false)
+    applyScreenshotFileSelection(e.dataTransfer.files)
   }
 
   const handleExtractTextFromScreenshot = async () => {
@@ -579,45 +633,107 @@ export function CustomPromptsPage() {
                     {t('screenshotSectionTitle')}
                   </span>
                   <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                      alignItems: 'center',
-                    }}
+                    className={`material-upload-zone${
+                      materialDragActive ? ' material-upload-zone--active' : ''
+                    }`}
+                    onDragEnter={handleMaterialDragEnter}
+                    onDragLeave={handleMaterialDragLeave}
+                    onDragOver={handleMaterialDragOver}
+                    onDrop={handleMaterialDrop}
                   >
                     <input
+                      ref={screenshotFileInputRef}
+                      id="customPromptScreenshotInput"
                       type="file"
                       accept="image/*"
                       multiple
+                      className="file-input-sr-only"
+                      tabIndex={-1}
+                      aria-hidden="true"
                       onChange={handleScreenshotChange}
                     />
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={handleExtractTextFromScreenshot}
-                      disabled={ocrRunning || screenshotFiles.length === 0}
-                    >
-                      {ocrRunning && ocrProgress
-                        ? t('screenshotExtractingProgress')
-                            .replace('{current}', String(ocrProgress.current))
-                            .replace('{total}', String(ocrProgress.total))
-                        : ocrRunning
-                          ? t('screenshotExtracting')
-                          : t('screenshotExtractButton')}
-                    </button>
+                    <div className="material-upload-main">
+                      <svg
+                        className="material-upload-icon-svg"
+                        width="40"
+                        height="40"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <p className="material-upload-lead">{t('screenshotDropzoneLead')}</p>
+                      <div className="material-upload-actions">
+                        <button
+                          type="button"
+                          className="primary-button material-upload-choose-btn"
+                          onClick={() => screenshotFileInputRef.current?.click()}
+                          aria-describedby="customPromptScreenshotHelp"
+                        >
+                          {t('screenshotChooseFiles')}
+                        </button>
+                        {screenshotFiles.length > 0 && (
+                          <button
+                            type="button"
+                            className="secondary-button material-upload-clear-btn"
+                            onClick={handleClearScreenshotFiles}
+                          >
+                            {t('screenshotClearFiles')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {screenshotFiles.length > 0 && (
+                      <div className="material-upload-selection">
+                        <p className="material-upload-count">
+                          {screenshotFiles.length === 1
+                            ? t('screenshotSelectedOne')
+                            : t('screenshotSelectedMany').replace(
+                                '{count}',
+                                String(screenshotFiles.length)
+                              )}
+                        </p>
+                        <ol className="material-upload-file-list" aria-label={t('screenshotFileListLabel')}>
+                          {screenshotFiles.map((f, i) => (
+                            <li key={`${f.name}-${i}-${f.size}`}>
+                              <span className="material-upload-file-order">{i + 1}</span>
+                              <span className="material-upload-file-name" title={f.name}>
+                                {f.name}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                    <div className="material-upload-extract">
+                      <button
+                        type="button"
+                        className="secondary-button material-upload-extract-btn"
+                        onClick={handleExtractTextFromScreenshot}
+                        disabled={ocrRunning || screenshotFiles.length === 0}
+                      >
+                        {ocrRunning && ocrProgress
+                          ? t('screenshotExtractingProgress')
+                              .replace('{current}', String(ocrProgress.current))
+                              .replace('{total}', String(ocrProgress.total))
+                          : ocrRunning
+                            ? t('screenshotExtracting')
+                            : t('screenshotExtractButton')}
+                      </button>
+                    </div>
                   </div>
-                  {screenshotFiles.length > 0 && (
-                    <p style={{ fontSize: '0.8rem', color: '#4b5563', margin: 0 }}>
-                      {screenshotFiles.length === 1
-                        ? t('screenshotSelectedOne')
-                        : t('screenshotSelectedMany').replace(
-                            '{count}',
-                            String(screenshotFiles.length)
-                          )}
-                    </p>
-                  )}
-                  <p style={{ fontSize: '0.8rem', color: '#6b7280' }}>
+                  <p
+                    id="customPromptScreenshotHelp"
+                    style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0.35rem 0 0' }}
+                  >
                     {t('screenshotSectionHelp')}
                   </p>
                   {ocrError && (

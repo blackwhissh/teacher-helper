@@ -228,7 +228,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     customSavedAsAssignment: 'Saved as a new assignment: "{title}". You can find it under Assignments.',
     readyMadePromptsTitle: 'Ready-made prompts',
     readyMadePromptsDescription:
-      'Click to insert a pre-defined, research-based adaptation prompt into the field below.',
+      'Click a prompt to load it into the field below. Choosing a different prompt replaces the current text.',
     promptDyslexiaAdaptationTitle: 'Adapt text for a student with dyslexia',
     promptDyslexiaAdaptationDescription:
       'Use structured, simplified text and clear formatting guidelines for learners with dyslexia.',
@@ -242,6 +242,10 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptMultisensoryActivitiesTitle: 'Multi-sensory activity ideas',
     promptParentNoteTitle: 'Note to parents about the adapted task',
     screenshotSectionTitle: 'Screenshots from textbook (optional)',
+    screenshotDropzoneLead: 'Drag images here, or choose files from your device.',
+    screenshotChooseFiles: 'Choose images',
+    screenshotClearFiles: 'Clear selection',
+    screenshotFileListLabel: 'Selected images, processing order',
     screenshotSectionHelp:
       'Upload one or more clear images of textbook content in English or Georgian. You can select several files at once; they are read in selection order (useful for page order) and the extracted text is appended to the material field.',
     screenshotExtractButton: 'Extract text from images',
@@ -480,7 +484,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     customSavedAsAssignment: 'შენახულია, როგორც ახალი დავალება: „{title}“. იპოვით გვერდზე „დავალებები“.',
     readyMadePromptsTitle: 'მზა მოთხოვნები',
     readyMadePromptsDescription:
-      'დააწკაპუნეთ, რომ ჩასვათ წინასწარ მომზადებული, კვლევაზე დაფუძნებული ადაპტაციის მოთხოვნა ქვემოთ მოცემულ ველში.',
+      'დააწკაპუნეთ მოთხოვნაზე, რომ ჩაიტვირთოს ქვემოთ მოცემულ ველში. სხვა მოთხოვნის არჩევა ჩაანაცვლებს არსებულ ტექსტს.',
     promptDyslexiaAdaptationTitle: 'ტექსტის ადაპტაცია დისლექსიის მქონე მოსწავლისთვის',
     promptDyslexiaAdaptationDescription:
       'მოთხოვნა ტექსტის გამარტივებაზე, სტრუქტურირებაზე და ვიზუალური/აუდიო მხარდაჭერის დამატებაზე დისლექსიის მქონე მოსწავლეებისთვის.',
@@ -494,6 +498,10 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptMultisensoryActivitiesTitle: 'მრავალსენსორული აქტივობების იდეები',
     promptParentNoteTitle: 'შენიშვნა მშობლებისთვის ადაპტირებულ დავალებაზე',
     screenshotSectionTitle: 'სქრინშოტები / სურათები სახელმძღვანელოდან (არასავალდებულო)',
+    screenshotDropzoneLead: 'გადმოათრიეთ სურათები აქ, ან აირჩიეთ ფაილები მოწყობილობიდან.',
+    screenshotChooseFiles: 'სურათების არჩევა',
+    screenshotClearFiles: 'არჩევის გასუფთავება',
+    screenshotFileListLabel: 'არჩეული სურათები დამუშავების რიგით',
     screenshotSectionHelp:
       'ატვირთეთ ერთი ან რამდენიმე მკაფიო სურათი სახელმძღვანელოს ტექსტით (ინგლისურად ან ქართულად). შეგიძლიათ ერთდროულად აირჩიოთ რამდენიმე ფაილი — ისინი იკითხება არჩევის რიგითობით (მოსახერხებელია გვერდების მიმდევრობისთვის) და ამოღებული ტექსტი დაემატება მასალის ველს.',
     screenshotExtractButton: 'ტექსტის ამოღება სურათებიდან',
