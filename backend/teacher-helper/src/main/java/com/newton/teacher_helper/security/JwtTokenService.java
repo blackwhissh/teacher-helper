@@ -20,7 +20,7 @@ public class JwtTokenService {
 
     public JwtTokenService(
             @Value("${security.jwt.secret:change-me-development-secret-key-change-me}") String secret,
-            @Value("${security.jwt.expiration-millis:3600000}") long expirationMillis
+            @Value("${security.jwt.expiration-millis:2592000000}") long expirationMillis
     ) {
         // For HS256 the key needs to be at least 256 bits; derive from the secret string.
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes());

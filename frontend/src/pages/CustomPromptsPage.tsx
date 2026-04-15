@@ -98,162 +98,94 @@ async function getOcrWorker() {
   return ocrWorkerPromise
 }
 
-const DYSLEXIA_ADAPTATION_PROMPT_EN = `Using the teacher-provided text above, create an adapted version for a student with dyslexia.
+const DYSLEXIA_ADAPTATION_PROMPT_EN = `Task: using the teacher-provided text above, produce one adapted, student-facing version for a learner with dyslexia.
+
+Scope (strict): only the adapted passage. Integrate structure into the passage itself (short paragraphs, bullets or short numbered lists where they reduce load, brief in-section headings if they help navigation).
+
+Requirements for the passage:
+- One main idea per sentence; prefer simple subject–verb–object order; limit embedded clauses and dense punctuation.
+- Prefer high-frequency, concrete wording; keep tone supportive, not condescending.
+- Preserve the source’s essential learning points and key facts; trim or briefly summarize non-essential detail that increases reading load.
+
+Do not include (not part of this task): glossary or term lists, comprehension or discussion questions, assessments, reading guides (before/during/after), graphic organizer layouts, multisensory activity plans, parent letters, audio/visual implementation plans, or standalone teacher recommendation lists.
+
+Output: the adapted text only—no preamble or postscript explaining your choices.`
+
+const SIMPLIFY_TEXT_PROMPT_EN = `Task: using the teacher-provided text above, rewrite it in simpler, clearer language for students.
+
+Scope (strict): one student-facing simplified version of the same content—prose and light structure only (shorter paragraphs; bullets or short numbered lists only where the source lists items or steps).
 
 Requirements:
+- Short sentences, one idea per sentence; plain, high-frequency vocabulary unless a technical term is required for the learning goal.
+- Preserve main ideas and key facts; drop or briefly summarize optional detail that does not change the meaning.
 
-1. Sentence and language level
-   - Rewrite long, compound, or complex sentences as short, simple sentences (one idea per sentence).
-   - Avoid embedded clauses and heavy punctuation; prefer straightforward subject–verb–object structure.
-   - Prefer high-frequency words and concrete, familiar examples.
+Do not add: questions, glossary, activities, assessments, organizers, reading scaffolds, parent notes, or meta-commentary.
 
-2. Amount of information
-   - Preserve the core learning ideas and essential facts.
-   - Remove or simplify non-essential descriptions, side stories, and complex examples that add cognitive load.
-   - If a detail is not necessary for the learning goal, omit it or briefly summarize it.
+Output: the simplified text only.`
 
-3. Structure and organization
-   - If the text is dense, convert continuous prose into bullet points or short numbered lists.
-   - Break the text into short paragraphs (3–5 sentences) with clear paragraph breaks.
-   - Where helpful, add short, informative headings for each paragraph or section.
+const VOCAB_GLOSSARY_PROMPT_EN = `Task: using the teacher-provided text above, build a student-friendly glossary for vocabulary that matters for understanding that text.
 
-4. Vocabulary and concepts
-   - Identify up to 10–15 key or potentially unfamiliar terms.
-   - At the beginning, provide a brief, student-friendly glossary:
-     - the term,
-     - a very short, simple definition,
-     - one concrete example sentence using the term in context.
+Scope (strict): glossary entries only—up to 10–15 terms.
 
-5. Advance organizer and purpose
-   - Before the adapted text, add a 2–3 sentence overview that explains:
-     - what the text is about,
-     - why the student is reading it,
-     - what they should pay attention to.
+For each term provide: the term; one short literal definition; one example sentence (school- or everyday context). Order from most to least important for this text. Use a clear table-style layout.
 
-6. Visual and multimodal supports
-   - Suggest specific visual supports that could accompany the text (e.g., pictures, diagrams, timelines, story maps, pictograms).
-   - Where suitable, recommend providing an audio version of the text or using text-to-speech.
+Do not: rewrite the passage, add questions, activities, assessments, or teaching commentary beyond the glossary.
 
-7. Formatting guidelines (for the teacher)
-   - Recommend:
-     - large font size (around 14–16),
-     - line spacing 1.5–2,
-     - left-aligned text,
-     - relatively short line length,
-     - generous white space between sections.
+Output: the glossary only.`
 
-8. Linked tasks and assessment
-   - If the text is used for questions, tasks, or tests, avoid adding heavy extra reading.
-   - Propose low text-load formats such as:
-     - choosing or marking the correct option,
-     - matching (word–picture or question–answer),
-     - circling or underlining,
-     - ordering events in sequence,
-     - answering questions based on a picture,
-     - filling in missing words with a word bank.
+const GUIDED_QUESTIONS_PROMPT_EN = `Task: using the teacher-provided text above, write 8–10 brief guided comprehension checks for a student with dyslexia.
 
-Output (use clear headings or sections):
-- the adapted student text;
-- the short overview (advance organizer);
-- the glossary (up to 10–15 terms, each with a definition and example sentence);
-- a concise list of teacher-facing formatting and assessment recommendations.`
+Scope (strict): numbered items only—each item is one task (question stem + minimal material such as short options, match pairs, sequence to order, or simple diagram labels). Keep all wording in items short; include 1–2 items answerable mainly with a picture, diagram, or symbols.
 
-const SIMPLIFY_TEXT_PROMPT_EN = `Using the teacher-provided text above, rewrite it so it is accessible for a student with dyslexia.
+Do not: rewrite or summarize the passage, add glossary, full lessons, assessments beyond these items, organizers, or parent-facing text.
 
-Output: one continuous adapted version of the text (student-facing), not a lesson plan.
+Output: numbered list only; per item note format (e.g. multiple choice, matching) and options or word bank if needed.`
 
-Requirements:
-- Use short, clear sentences with one idea per sentence.
-- Prefer high-frequency, concrete vocabulary; avoid abstract, idiomatic, or figurative language unless essential to the learning goal.
-- Break long paragraphs into shorter ones; use bullet points or short numbered lists when listing information or steps.
-- Preserve the main learning ideas and key facts; remove or briefly summarize secondary detail that adds reading load.
-- Maintain a neutral, supportive tone that does not talk down to the student.`
+const ALTERNATIVE_ASSESSMENT_PROMPT_EN = `Task: using the teacher-provided text above, design one assessment for a student with dyslexia that targets the same learning goals as the material, with minimal reading and writing.
 
-const VOCAB_GLOSSARY_PROMPT_EN = `Using the teacher-provided text above, extract up to 10–15 key or potentially unfamiliar terms for a student with dyslexia.
+Scope (strict): (1) one or two sentences stating what proficiency is measured; (2) 6–10 concrete low text-load items (e.g. multiple choice with short options, matching, sequencing, fill-in with visible word bank, picture- or diagram-based prompts); (3) up to four short bullets on how to administer or allow oral/pointing/selecting responses if useful.
 
-Output: a student-friendly glossary only (no full rewrite of the passage).
+Prefer formats that minimize dense text. Success criteria: one short plain-language line the student can understand.
 
-Requirements:
-- Present entries in a clear table-style layout.
-- For each term include: the term; a very short, literal definition (one sentence); one concrete example sentence using the term in a school- or everyday context.
-- Order terms from most to least important for understanding this specific text.`
+Do not: rewrite the source text, add a glossary, reading guides, standalone graphic organizer specs, multisensory activity lists, or unrelated commentary.
 
-const GUIDED_QUESTIONS_PROMPT_EN = `Using the teacher-provided text above, create 8–10 guided comprehension tasks for a student with dyslexia.
+Output: only those three parts, in that order.`
 
-Requirements:
-- Keep each prompt short; minimize total reading load in questions and answer choices.
-- Prefer these response formats (reuse wording consistently with other items):
-  - multiple choice with short options,
-  - matching (word–picture or question–answer),
-  - ordering events or steps,
-  - labeling a simple diagram or picture.
-- Include 1–2 items that can be answered mainly with pictures, diagrams, or symbols.
-- Avoid long options, dense wording, or tasks that require extended writing.
+const STEP_BY_STEP_PROMPT_EN = `Task: using the teacher-provided text above (e.g. homework instructions, project brief, or worksheet directions), break it into a student-facing checklist for a learner with dyslexia.
 
-Output: a numbered list; for each item, state the format (e.g., multiple choice, matching) and any options or word bank if applicable.`
+Scope (strict): 8–12 numbered steps only. One concrete action per step; chronological order; optional brief pause/check/ask-for-help cues where essential.
 
-const ALTERNATIVE_ASSESSMENT_PROMPT_EN = `Using the teacher-provided text above, design an assessment for a student with dyslexia that checks the same learning goals as the original material, with minimal reading and writing demand.
+Do not: rewrite the full source as continuous prose, add comprehension questions, glossary, assessment beyond the checklist, organizers, or extra teaching narrative.
 
-Requirements:
-- Keep reading and writing load as low as reasonably possible.
-- Prefer these formats (aligned with guided practice tasks):
-  - multiple choice with short options,
-  - matching (word–picture or question–answer),
-  - ordering items in the correct sequence,
-  - fill-in-the-blank with a visible word bank,
-  - picture- or diagram-based questions.
-- Where appropriate, allow alternative response modes (oral answer, pointing, selecting, simple manipulatives).
-- State success criteria in short, plain language the student can understand.
+Output: the numbered checklist only.`
 
-Output:
-- a brief overview of what the assessment measures,
-- 6–10 concrete items in low text-load formats,
-- short teacher notes on administration and support.`
+const GRAPHIC_ORGANIZERS_PROMPT_EN = `Task: using the teacher-provided text above, specify 2–3 graphic organizers a teacher can draw or print for a student with dyslexia (e.g. story map, cause–effect, timeline, comparison table).
 
-const STEP_BY_STEP_PROMPT_EN = `Using the teacher-provided text above (for example homework instructions, a project brief, or a worksheet task), break it into a clear, student-facing checklist for a student with dyslexia.
+Scope (strict): for each organizer only—name/type; layout (boxes, arrows, columns, etc.); label each region; say what from this text goes where; one short example of a single filled cell or node (not a full rewrite of the text).
 
-Requirements:
-- Produce 8–12 very small numbered steps.
-- One clear action per step (e.g., "Read …", "Circle …", "Write …", "Ask the teacher to …"); avoid stacking several instructions in one step.
-- Order steps in the sequence the student should follow.
-- Where useful, note when to pause, check work, or ask for help.
+Do not: paste a full adapted reading passage, add comprehension question banks, glossary, assessment rubrics, or multisensory lesson plans.
 
-Output: a printable checklist the student can follow directly.`
+Output: organizer specs only, clearly separated per organizer.`
 
-const GRAPHIC_ORGANIZERS_PROMPT_EN = `Using the teacher-provided text above, design 2–3 visual or graphic organizers for a student with dyslexia (e.g., story map, cause-and-effect chart, sequence timeline, comparison chart).
+const READING_GUIDE_PROMPT_EN = `Task: using the teacher-provided text above, write a compact reading guide for a student with dyslexia (teacher-facing wording OK).
 
-For each organizer, provide for the teacher:
-- layout (boxes, arrows, columns, rows, timeline, etc.),
-- labels or headings for each part,
-- what information from this specific text belongs in each part,
-- one short, concrete example of a filled-in entry.
+Scope (strict), in this order only:
+1) Overview: 3–4 sentences (topic, purpose, what to notice).
+2) Before reading: 3–5 very short prompts (prior knowledge, purpose, preview)—minimal text in each prompt.
+3) During reading: 3–5 very short cues (what to mark or watch for).
+4) After reading: 3–5 very short checks (choose, match, draw, or brief oral/written answer).
 
-Requirements:
-- Each organizer should reduce reading load and make relationships between ideas visible.`
+Do not: reproduce or rewrite the full passage, add glossary tables, formal assessment sections, graphic organizer blueprints, multisensory schemes, or parent notes.
 
-const READING_GUIDE_PROMPT_EN = `Using the teacher-provided text above, create a short, structured reading guide for a student with dyslexia.
+Output: those four labeled sections only.`
 
-Include:
-- a 3–4 sentence overview: what the text is about, why the student is reading it, and what to focus on;
-- 3–5 "before reading" prompts: activate prior knowledge, set purpose, or preview key ideas (minimal reading load);
-- 3–5 "while reading" prompts: short, concrete cues for what to notice, underline, or annotate;
-- 3–5 "after reading" prompts or tasks: check understanding with low writing demand (e.g., choose, match, draw, or give a brief oral or written answer).
+const MULTISENSORY_ACTIVITIES_PROMPT_EN = `Task: using the teacher-provided text above, list 5–7 multisensory follow-up activities for a student with dyslexia (oral, movement, touch, visuals, short games—low sustained reading/writing).
 
-Output: teacher-facing language suitable to read aloud or simplify further for the student.`
+Scope (strict): numbered activities only. Per activity: one-line learning goal; materials (classroom-realistic); teacher steps in 3–5 short lines.
 
-const MULTISENSORY_ACTIVITIES_PROMPT_EN = `Using the teacher-provided text above, propose 5–7 multisensory follow-up activities that help a student with dyslexia understand and remember the content.
+Do not: rewrite the passage, add glossary, formal tests, reading-guide sections, graphic organizer templates, or parent communication.
 
-Include a mix such as:
-- oral retelling (e.g., using pictures or key word cards),
-- acting out or brief role-play of important events or concepts,
-- drawing, sequencing images, or simple models,
-- manipulatives or objects to represent main ideas,
-- short games that check understanding without long reading or writing (e.g., sorting, matching).
-
-For each activity, provide:
-- learning goal,
-- materials (realistic for a typical classroom),
-- teacher instructions in 3–5 short steps.`
+Output: numbered activity list only.`
 
 const CREATIVITY_MODE_STORAGE_KEY = 'customPromptCreativityMode'
 
@@ -269,26 +201,75 @@ function readStoredCreativityMode(): 'strict' | 'balanced' | 'creative' {
   return 'strict'
 }
 
-const PARENT_NOTE_PROMPT_EN = `Using the teacher-provided text above as context, write a short, teacher-facing note that can be sent to parents about an adapted reading or learning task for their child with dyslexia.
+const PARENT_NOTE_PROMPT_EN = `Task: using the teacher-provided text above only as context, write a brief note home about an adapted reading or learning task for a child with dyslexia.
 
-Requirements:
-- Warm, respectful, supportive tone; plain language, no jargon.
-- 2–3 sentences on the goal of the adaptation (what the child is practicing and why it supports dyslexia-friendly learning).
-- 2–3 practical home suggestions (e.g., reading aloud together, audio or text-to-speech, talking through pictures, praising effort).
+Scope (strict): one cohesive note parents can read in under a minute—warm, respectful, plain language, no jargon. Include: (a) 2–3 sentences on what the child is working on and why the adaptation helps; (b) 2–3 concrete home supports (e.g. read-aloud, text-to-speech, talk through visuals, encourage effort).
 
-Output: note text only, ready to send or lightly personalize.`
+Do not: paste the student text, add lesson plans, questions, assessments, glossary, organizers, or classroom-only logistics unrelated to supporting the child at home.
+
+Output: the note body only—no subject line unless one short line is needed.`
 
 const READY_MADE_PROMPTS = [
-  { id: 'dyslexiaAdaptation', prompt: DYSLEXIA_ADAPTATION_PROMPT_EN, titleKey: 'promptDyslexiaAdaptationTitle' },
-  { id: 'simplifyText', prompt: SIMPLIFY_TEXT_PROMPT_EN, titleKey: 'promptSimplifyTextTitle' },
-  { id: 'vocabularyGlossary', prompt: VOCAB_GLOSSARY_PROMPT_EN, titleKey: 'promptVocabularyGlossaryTitle' },
-  { id: 'guidedQuestions', prompt: GUIDED_QUESTIONS_PROMPT_EN, titleKey: 'promptGuidedQuestionsTitle' },
-  { id: 'alternativeAssessment', prompt: ALTERNATIVE_ASSESSMENT_PROMPT_EN, titleKey: 'promptAlternativeAssessmentTitle' },
-  { id: 'stepByStep', prompt: STEP_BY_STEP_PROMPT_EN, titleKey: 'promptStepByStepTitle' },
-  { id: 'graphicOrganizers', prompt: GRAPHIC_ORGANIZERS_PROMPT_EN, titleKey: 'promptGraphicOrganizersTitle' },
-  { id: 'readingGuide', prompt: READING_GUIDE_PROMPT_EN, titleKey: 'promptReadingGuideTitle' },
-  { id: 'multisensoryActivities', prompt: MULTISENSORY_ACTIVITIES_PROMPT_EN, titleKey: 'promptMultisensoryActivitiesTitle' },
-  { id: 'parentNote', prompt: PARENT_NOTE_PROMPT_EN, titleKey: 'promptParentNoteTitle' },
+  {
+    id: 'dyslexiaAdaptation',
+    prompt: DYSLEXIA_ADAPTATION_PROMPT_EN,
+    titleKey: 'promptDyslexiaAdaptationTitle',
+    descriptionKey: 'promptDyslexiaAdaptationDescription',
+  },
+  {
+    id: 'simplifyText',
+    prompt: SIMPLIFY_TEXT_PROMPT_EN,
+    titleKey: 'promptSimplifyTextTitle',
+    descriptionKey: 'promptSimplifyTextDescription',
+  },
+  {
+    id: 'vocabularyGlossary',
+    prompt: VOCAB_GLOSSARY_PROMPT_EN,
+    titleKey: 'promptVocabularyGlossaryTitle',
+    descriptionKey: 'promptVocabularyGlossaryDescription',
+  },
+  {
+    id: 'guidedQuestions',
+    prompt: GUIDED_QUESTIONS_PROMPT_EN,
+    titleKey: 'promptGuidedQuestionsTitle',
+    descriptionKey: 'promptGuidedQuestionsDescription',
+  },
+  {
+    id: 'alternativeAssessment',
+    prompt: ALTERNATIVE_ASSESSMENT_PROMPT_EN,
+    titleKey: 'promptAlternativeAssessmentTitle',
+    descriptionKey: 'promptAlternativeAssessmentDescription',
+  },
+  {
+    id: 'stepByStep',
+    prompt: STEP_BY_STEP_PROMPT_EN,
+    titleKey: 'promptStepByStepTitle',
+    descriptionKey: 'promptStepByStepDescription',
+  },
+  {
+    id: 'graphicOrganizers',
+    prompt: GRAPHIC_ORGANIZERS_PROMPT_EN,
+    titleKey: 'promptGraphicOrganizersTitle',
+    descriptionKey: 'promptGraphicOrganizersDescription',
+  },
+  {
+    id: 'readingGuide',
+    prompt: READING_GUIDE_PROMPT_EN,
+    titleKey: 'promptReadingGuideTitle',
+    descriptionKey: 'promptReadingGuideDescription',
+  },
+  {
+    id: 'multisensoryActivities',
+    prompt: MULTISENSORY_ACTIVITIES_PROMPT_EN,
+    titleKey: 'promptMultisensoryActivitiesTitle',
+    descriptionKey: 'promptMultisensoryActivitiesDescription',
+  },
+  {
+    id: 'parentNote',
+    prompt: PARENT_NOTE_PROMPT_EN,
+    titleKey: 'promptParentNoteTitle',
+    descriptionKey: 'promptParentNoteDescription',
+  },
 ] as const
 
 export function CustomPromptsPage() {
@@ -911,7 +892,13 @@ export function CustomPromptsPage() {
                   >
                     <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>{t('readyMadePromptsTitle')}</span>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(17.5rem, 1fr))',
+                      gap: '0.5rem',
+                    }}
+                  >
                     {READY_MADE_PROMPTS.map((readyPrompt) => {
                       const isSelected = selectedReadyPromptId === readyPrompt.id
                       return (
@@ -920,9 +907,29 @@ export function CustomPromptsPage() {
                           type="button"
                           className={`secondary-button ready-prompt-chip${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}
+                          aria-label={`${t(readyPrompt.titleKey)}. ${t(readyPrompt.descriptionKey)}`}
                           onClick={() => handleApplyReadyMadePrompt(readyPrompt.id, readyPrompt.prompt)}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'stretch',
+                            textAlign: 'left',
+                            height: '100%',
+                            padding: '0.65rem 0.75rem',
+                            lineHeight: 1.35,
+                          }}
                         >
-                          {t(readyPrompt.titleKey)}
+                          <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t(readyPrompt.titleKey)}</span>
+                          <span
+                            style={{
+                              marginTop: '0.35rem',
+                              fontSize: '0.78rem',
+                              fontWeight: 400,
+                              color: '#4b5563',
+                            }}
+                          >
+                            {t(readyPrompt.descriptionKey)}
+                          </span>
                         </button>
                       )
                     })}

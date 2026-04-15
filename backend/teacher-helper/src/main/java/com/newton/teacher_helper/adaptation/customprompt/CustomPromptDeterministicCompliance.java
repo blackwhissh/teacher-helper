@@ -267,11 +267,7 @@ public final class CustomPromptDeterministicCompliance {
                 "(?<![\\p{L}'])they're(?![\\p{L}'])",
                 "(?<![\\p{L}'])they'll(?![\\p{L}'])",
                 "(?<![\\p{L}'])they've(?![\\p{L}'])",
-                "(?<![\\p{L}'])they'd(?![\\p{L}'])",
-                "(?<![\\p{L}'])student(?![\\p{L}'])",
-                "(?<![\\p{L}'])students(?![\\p{L}'])",
-                "(?<![\\p{L}'])learner(?![\\p{L}'])",
-                "(?<![\\p{L}'])learners(?![\\p{L}'])"
+                "(?<![\\p{L}'])they'd(?![\\p{L}'])"
         };
         return new int[]{countRegex(text, firstPatterns), countRegex(text, secondPatterns), countRegex(text, thirdPatterns)};
     }

@@ -113,6 +113,13 @@ public class CustomPromptAgentOrchestrator {
                     missingDimensions = deterministicIssues;
                     lastFeedback = "Deterministic compliance failed; forbidden formatting or language constraint detected.";
                     lastFailureDeterministicOnly = true;
+                    log.warn(
+                            "customPrompt.deterministicFailure correlationId={} attempt={} preferredLanguage={} issues={}",
+                            safeString(correlationId),
+                            attemptNumber,
+                            safeString(preferredLanguageNormalized),
+                            joinIssues(deterministicIssues)
+                    );
                     log.info("customPrompt.attempt correlationId={} attempt={} passed={} deterministicIssues={} judgeIssues={}",
                             safeString(correlationId), attemptNumber, false, deterministicIssues.size(), 0);
                     continue;

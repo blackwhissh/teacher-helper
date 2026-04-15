@@ -102,9 +102,17 @@ class CustomPromptDeterministicComplianceTest {
     @Test
     void pointOfViewMismatch_englishSecondToThird_isDetected() {
         String material = "You read the text and you underline two key words.";
-        String candidate = "The student reads the text and underlines two key words.";
+        String candidate = "He reads the text and underlines two key words.";
         List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
         assertTrue(issues.stream().anyMatch(s -> s.toLowerCase().contains("point-of-view mismatch")));
+    }
+
+    @Test
+    void pointOfView_roleNounsOnly_doNotTriggerMismatch() {
+        String material = "You read the text and then you identify the main idea.";
+        String candidate = "The student reads the text and identifies the main idea.";
+        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
+        assertTrue(issues.isEmpty(), issues::toString);
     }
 
     @Test

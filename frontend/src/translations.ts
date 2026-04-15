@@ -228,19 +228,37 @@ export const translations: Record<Lang, Record<string, string>> = {
     customSavedAsAssignment: 'Saved as a new assignment: "{title}". You can find it under Assignments.',
     readyMadePromptsTitle: 'Ready-made prompts',
     readyMadePromptsDescription:
-      'Click a prompt to load it into the field below. Choosing a different prompt replaces the current text.',
+      'Each chip loads one strictly scoped instruction. They follow IB inclusive differentiation and evidence-informed learning principles; pick the title that matches exactly what you need—do not expect one chip to cover several jobs.',
     promptDyslexiaAdaptationTitle: 'Adapt text for a student with dyslexia',
     promptDyslexiaAdaptationDescription:
-      'Use structured, simplified text and clear formatting guidelines for learners with dyslexia.',
+      'IB differentiation + educational psychology (dyslexia): reduce decoding and working-memory demands without changing the subject’s essential concepts or facts. In: source text. Must produce: one continuous student-facing adaptation with optional in-text structure (short headings, bullets, lists) only where it aids tracking. Must not produce: glossary, questions, tests, reading guides, organizer blueprints, multisensory lesson packs, parent letters, long print-format manuals, or meta-explanation of edits.',
     promptSimplifyTextTitle: 'Simplify / rewrite the text',
+    promptSimplifyTextDescription:
+      'IB principle of accessible communication to the learner group: plain syntax and concrete vocabulary while keeping content faithful to the source. In: source text. Must produce: one simplified student-facing passage; light lists only when the source already lists items or steps. Must not produce: diagnosis labels unless you add them yourself later, questions, glossary, activities, assessments, organizers, extended teacher commentary, or a second document type.',
     promptVocabularyGlossaryTitle: 'Create a student-friendly glossary',
+    promptVocabularyGlossaryDescription:
+      'IB language-and-literacy support: teach only words that gate understanding of this passage (not a general dictionary). In: source text. Must produce: ≤10–15 rows—term, one literal definition, one school- or life-context example sentence; order by importance to this text. Must not produce: passage rewrite, comprehension items, assessment, or discussion of unrelated vocabulary.',
     promptGuidedQuestionsTitle: 'Guided reading questions (low text load)',
+    promptGuidedQuestionsDescription:
+      'IB approaches to teaching (inquiry / formative dialogue) + cognitive psychology for dyslexia: very short stems and options so reading the task is not harder than answering it. In: source text. Must produce: 8–10 numbered prompts; favour multiple choice, matching, ordering, or simple diagram/picture response. Must not produce: rewritten article, glossary table, long written-response demands, full lesson script, or summative rubric.',
     promptAlternativeAssessmentTitle: 'Alternative assessment formats',
+    promptAlternativeAssessmentDescription:
+      'IB assessment for learning / inclusive assessment: same learning evidence as the material, lower demand on continuous reading and extended handwriting. In: source text. Must produce: (1) 1–2 sentences stating what is measured; (2) 6–10 low text-load items; (3) brief administration or access supports if needed. Must not produce: replacement reading passage, glossary, reading-guide scaffold, organizer specs, multisensory activity list, or unrelated programme commentary.',
     promptStepByStepTitle: 'Step-by-step task breakdown',
+    promptStepByStepDescription:
+      'Educational psychology (executive function): externalise sequence, pacing, and checkpoints for IB-style tasks (homework, projects, worksheets). In: source directions. Must produce: 8–12 numbered micro-steps; one observable action per step; chronological order; pause/check/ask cues only when necessary. Must not produce: full prose rewrite of the reading, comprehension bank, glossary, separate summative test, or narrative beyond the checklist.',
     promptGraphicOrganizersTitle: 'Visual / graphic organizers',
+    promptGraphicOrganizersDescription:
+      'Cognitive science (dual coding): map relationships already in the text so the student sees structure before re-reading dense prose. In: source text. Must produce: 2–3 organizer specs—type, layout sketch in words, labelled regions, what content from this text belongs where, one sample filled cell/node each. Must not produce: full adapted reading, question sets, assessment rubrics, multisensory lesson plans, or parent communication.',
     promptReadingGuideTitle: 'Reading guide / scaffold',
+    promptReadingGuideDescription:
+      'Evidence-based guided-reading frame (before–during–after): purpose, attention focus, then light verification—aligned with IB literacy support without replacing the text. In: source text. Must produce: four labelled blocks only—short overview; 3–5 before prompts; 3–5 during prompts; 3–5 after checks (choose / match / draw / very brief answer). Must not produce: full rewrite, glossary, formal exam, organizer engineering sheet, multisensory catalogue, or parent note.',
     promptMultisensoryActivitiesTitle: 'Multi-sensory activity ideas',
+    promptMultisensoryActivitiesDescription:
+      'Inclusive pedagogy + structured multisensory practice: reinforce meaning through oral, movement, tactile, and visual channels in short, repeatable classroom segments. In: source text. Must produce: 5–7 numbered activities; each with learning goal, realistic materials, 3–5 concise teacher steps. Must not produce: rewritten passage, glossary, formal assessment paper, reading-guide sections, printable organizer templates, or parent-facing letter.',
     promptParentNoteTitle: 'Note to parents about the adapted task',
+    promptParentNoteDescription:
+      'IB learner well-being and home–school partnership: strengths-based, non-clinical language that explains access—not a diagnosis lecture. In: context of the adapted task. Must produce: one brief note—2–3 sentences on purpose of the adaptation, then 2–3 concrete home supports. Must not produce: full student reading text, lesson plan, assessment, glossary, or internal school logistics irrelevant to caregivers.',
     screenshotSectionTitle: 'Screenshots from textbook (optional)',
     screenshotDropzoneLead: 'Drag images here, or choose several photos at once (selection order is kept in Chrome, Edge, and other Chromium browsers).',
     screenshotChooseFiles: 'Choose images',
@@ -488,19 +506,37 @@ export const translations: Record<Lang, Record<string, string>> = {
     customSavedAsAssignment: 'შენახულია, როგორც ახალი დავალება: „{title}“. იპოვით გვერდზე „დავალებები“.',
     readyMadePromptsTitle: 'მზა მოთხოვნები',
     readyMadePromptsDescription:
-      'დააწკაპუნეთ მოთხოვნაზე, რომ ჩაიტვირთოს ქვემოთ მოცემულ ველში. სხვა მოთხოვნის არჩევა ჩაანაცვლებს არსებულ ტექსტს.',
+      'თითო ჩიპი ერთ სკოპში ჩატვირთავს ინსტრუქციას — IB-ის ინკლუზიური დიფერენციაციისა და სასწავლო ფსიქოლოგიის საუკეთესო პრაქტიკას ემთხვევა; აირჩიეთ სათაური, რომელიც ზუსტად შეესაბამება საჭიროებას — ერთი მოთხოვნა რამდენიმე სამუშაოს არ უნდა აერთიანებდეს.',
     promptDyslexiaAdaptationTitle: 'ტექსტის ადაპტაცია დისლექსიის მქონე მოსწავლისთვის',
     promptDyslexiaAdaptationDescription:
-      'მოთხოვნა ტექსტის გამარტივებაზე, სტრუქტურირებაზე და ვიზუალური/აუდიო მხარდაჭერის დამატებაზე დისლექსიის მქონე მოსწავლეებისთვის.',
+      'IB დიფერენციაცია + სასწავლო ფსიქოლოგია (დისლექსია): შეამცირეთ დეკოდირებისა და სამუშაო მეხსიერების დატვირთვა, საგნის არსობრივი იდეები და ფაქტები შეუცვლელი დატოვეთ. შეყვანა: წყაროს ტექსტი. შედეგი: ერთი მიმდივრობითი მოსწავლისთვის განკუთვნილი ადაპტაცია; სტრუქტურა (მოკლე სათაურები, ბულეტები, სიები) მხოლოდ თუ ადვილად კითხვას უწყობს ხელს. არა: ლექსიკონი, კითხვები, ტესტი, წაკითხვის გზამკვლევი, ორგანიზატორის ტექნიკური გეგმა, მრავალსენსორული პაკეტი, მშობლის წერილი, გრძელი ბეჭდვის/დიზაინის სახელმძღვანელო ან რედაქტირების ახსნა.',
     promptSimplifyTextTitle: 'ტექსტის გამარტივება / გადაკეთება',
+    promptSimplifyTextDescription:
+      'IB წვდომადობა: გამარტივებული სინტაქსი და კონკრეტული ლექსიკა, შინაარსი ერთგული დარჩეს წყაროსთან. შეყვანა: წყაროს ტექსტი. შედეგი: ერთი გამარტივებული მოსწავლისთვის ტექსტი; სიები მხოლოდ იქ, სადაც წყაროში უკვე არის ჩამონათვალი ან ნაბიჯები. არა: დიაგნოზის დასახელება (თუ თვითონ არ დაამატებთ), კითხვები, ლექსიკონი, აქტივობები, შეფასება, ორგანიზატორი, გრძელი მასწავლებლის კომენტარი ან მეორე დოკუმენტის ტიპი.',
     promptVocabularyGlossaryTitle: 'მოსწავლისთვის გასაგები ლექსიკონი',
+    promptVocabularyGlossaryDescription:
+      'IB ენობრივი მხარდაჭერა: მხოლოდ ის ტერმინები, რომლებიც ამ ტექსტის გაგებას ბლოკავს (არა ზოგადი ლექსიკონი). შეყვანა: წყაროს ტექსტი. შედეგი: მაქს. 10–15 ჩანაწერი — ტერმინი, ერთი პირდაპირი განმარტება, ერთი მაგალითი სკოლის ან ყოველდღიური კონტექსტით; რიგი — ამ ტექსტისთვის მნიშვნელობის მიხედვით. არა: ტექსტის სრული გადაწერა, გაგების კითხვები, შეფასება, არასაჭირო ლექსიკის განხილვა.',
     promptGuidedQuestionsTitle: 'სასწავლო კითხვები მცირე ტექსტით',
-    promptAlternativeAssessmentTitle: ' ალტერნატიული შეფასების ფორმატები',
+    promptGuidedQuestionsDescription:
+      'IB სასწავლო მიდგომები (ფორმაციული დიალოგი) + კოგნიტური დატვირთვა დისლექსიისთვის: კითხვის ფორმულირება მოკლე იყოს პასუხზე უფრო მძიმე არ გახდეს. შეყვანა: წყაროს ტექსტი. შედეგი: 8–10 ნომრილიანი დავალება; უპირატესობა — არჩევითი, შეხამება, რიგითობა, მარტივი სურათი/სქემა. არა: სტატიის გადაწერა, ლექსიკონის ცხრილი, გრძელი წერილობითი პასუხი, სრული გაკვეთილის სცენარი ან დასკვნითი შეფასების რუბრიკა.',
+    promptAlternativeAssessmentTitle: 'ალტერნატიული შეფასების ფორმატები',
+    promptAlternativeAssessmentDescription:
+      'IB შეფასება სასწავლო პროცესისთვის / ინკლუზიური შეფასება: იგივე სასწავლო მტკიცებულება, ნაკლები უწყვეტი კითხვა და გრძელი ხელნაწერი. შეყვანა: წყაროს ტექსტი. შედეგი: (1) 1–2 წინადადება — რას ზომავს; (2) 6–10 დაბალი ტექსტური დავალება; (3) მოკლე ადმინისტრაციული/წვდომის მხარდაჭერა საჭიროებისამებრ. არა: ახალი საკითხავი ტექსტი, ლექსიკონი, წაკითხვის სკაფოლდი, ორგანიზატორის სპეციფიკაცია, მრავალსენსორული სია, პროგრამის ზოგადი კომენტარი.',
     promptStepByStepTitle: 'დავალების ეტაპებად განაწილება',
+    promptStepByStepDescription:
+      'სასწავლო ფსიქოლოგია (ეგზეკუტიური ფუნქცია): თანმიმდევრობა, ტემპი და შემოწმების წერტილები გარეთ გამოიტანეთ (საშინაო, პროექტი, ფურცელი). შეყვანა: ინსტრუქცია. შედეგი: 8–12 ნომრილიანი მიკრონაბიჯი; თითო ნაბიჯში ერთი ხილული მოქმედება; ქრონოლოგიური რიგი; „პაუზა / შემოწმება / მასწავლებლისთვის მიმართვა“ მხოლოდ საჭიროებისას. არა: წაკითხვის სრული პროზა, კითხვების ბანკი, ლექსიკონი, ცალკე დასკვნითი ტესტი, საკონტროლო სიის გარდა გრძელი მოთხრობა.',
     promptGraphicOrganizersTitle: 'ვიზუალური / გრაფიკული ორგანიზატორები',
+    promptGraphicOrganizersDescription:
+      'კოგნიტური მეცნიერება (ორმაგი კოდირება): ტექსტში არსებული კავშირები ვიზუალურ სტრუქტურად — სიმკვრივის ხელახლა კითხვამდე. შეყვანა: წყაროს ტექსტი. შედეგი: 2–3 ორგანიზატორი — ტიპი, განლაგების სიტყვიერი აღწერა, ზონების სახელები, რა შინაარსი სად ჯდება, თითო მაგალითი შევსებული უჯრით ან კვანძით. არა: სრული ადაპტირებული ტექსტი, კითხვების ნაკრები, რუბრიკა, მრავალსენსორული გაკვეთილი, მშობლისთვის წერილი.',
     promptReadingGuideTitle: 'წაკითხვის გზამკვლევი',
+    promptReadingGuideDescription:
+      'დასაბუთებული წაკითხვის მოდელი (ადრე — წაკითხვისას — შემდეგ): მიზანი, ყურადღების ფოკუსი, მსუბუქი შემოწმება — IB წიგნიერების მხარდაჭერა, ტექსტის ჩანაცვლების გარეშე. შეყვანა: წყაროს ტექსტი. შედეგი: ზუსტად ოთხი ბლოკი — მოკლე მიმოხილვა; 3–5 „ადრე“; 3–5 „წაკითხვისას“; 3–5 „შემდეგ“ (არჩევა/შეხამება/ნახატი/ძალიან მოკლე პასუხი). არა: სრული გადაწერა, ლექსიკონი, ფორმალური გამოცდა, ორგანიზატორის ინჟინრული ფურცელი, მრავალსენსორული კატალოგი, მშობლის წერილი.',
     promptMultisensoryActivitiesTitle: 'მრავალსენსორული აქტივობების იდეები',
+    promptMultisensoryActivitiesDescription:
+      'ინკლუზიური პედაგოგიკა + სტრუქტურირებული მრავალსენსორული პრაქტიკა: ზეპირი, მოძრაობა, შეხება, ვიზუალი — მოკლე, გამეორებადი კლასის სეგმენტები. შეყვანა: წყაროს ტექსტი. შედეგი: 5–7 ნომრილიანი აქტივობა; თითოზე — მიზანი, მასალები, 3–5 მოკლე ნაბიჯი მასწავლებლისთვის. არა: ტექსტის გადაწერა, ლექსიკონი, ფორმალური შეფასების ფურცელი, წაკითხვის გზამკვლევის ბლოკები, ბეჭდვადი ორგანიზატორის შაბლონი, მშობლის წერილი.',
     promptParentNoteTitle: 'შენიშვნა მშობლებისთვის ადაპტირებულ დავალებაზე',
+    promptParentNoteDescription:
+      'IB მოსწავლის კეთილდღეობა და სახლი–სკოლის პარტნიორობა: ძალებზე ორიენტირებული, არაკლინიკური ენა — წვდომა, არა დიაგნოზის ლექცია. შეყვანა: ადაპტირებული დავალების კონტექსტი. შედეგი: ერთი მოკლე წერილი — 2–3 წინადადება მიზანზე, შემდეგ 2–3 კონკრეტული სახლში მხარდაჭერა. არა: სრული საკითხავი ტექსტი მოსწავლისთვის, გაკვეთილის გეგმა, შეფასება, ლექსიკონი, სკოლის შიდა ორგანიზაციული დეტალები, რაც მშობლისთვის არ არის საჭირო.',
     screenshotSectionTitle: 'სქრინშოტები / სურათები სახელმძღვანელოდან (არასავალდებულო)',
     screenshotDropzoneLead:
       'მოათავსეთ სურათები აქ, ან აირჩიეთ რამდენიმე ერთდროულად — Chrome, Edge და სხვა Chromium ბრაუზერებში ინარჩუნებს არჩევის რიგს.',
