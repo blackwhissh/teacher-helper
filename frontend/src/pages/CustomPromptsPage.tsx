@@ -901,13 +901,16 @@ export function CustomPromptsPage() {
                   >
                     {READY_MADE_PROMPTS.map((readyPrompt) => {
                       const isSelected = selectedReadyPromptId === readyPrompt.id
+                      const promptTitle = t(readyPrompt.titleKey)
+                      const promptDescription = t(readyPrompt.descriptionKey)
                       return (
                         <button
                           key={readyPrompt.id}
                           type="button"
                           className={`secondary-button ready-prompt-chip${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}
-                          aria-label={`${t(readyPrompt.titleKey)}. ${t(readyPrompt.descriptionKey)}`}
+                          aria-label={`${promptTitle}. ${promptDescription}`}
+                          title={promptDescription}
                           onClick={() => handleApplyReadyMadePrompt(readyPrompt.id, readyPrompt.prompt)}
                           style={{
                             display: 'flex',
@@ -919,17 +922,7 @@ export function CustomPromptsPage() {
                             lineHeight: 1.35,
                           }}
                         >
-                          <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t(readyPrompt.titleKey)}</span>
-                          <span
-                            style={{
-                              marginTop: '0.35rem',
-                              fontSize: '0.78rem',
-                              fontWeight: 400,
-                              color: '#4b5563',
-                            }}
-                          >
-                            {t(readyPrompt.descriptionKey)}
-                          </span>
+                          <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{promptTitle}</span>
                         </button>
                       )
                     })}
