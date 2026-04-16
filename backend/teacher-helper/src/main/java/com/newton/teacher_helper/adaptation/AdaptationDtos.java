@@ -1,14 +1,39 @@
 package com.newton.teacher_helper.adaptation;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.newton.teacher_helper.adaptation.customprompt.PromptFailureCategory;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 public final class AdaptationDtos {
 
     private AdaptationDtos() {
+    }
+
+    /**
+     * High-level source of failure when verification does not pass.
+     */
+    public enum VerificationFinalFailureType {
+        NONE,
+        DETERMINISTIC,
+        JUDGE,
+        JSON_PROTOCOL,
+        UNKNOWN
+    }
+
+    /**
+     * Per-attempt diagnostics for observability (generate/revise vs judge, categories).
+     */
+    public record VerificationAttemptDiagnostic(
+            int attemptNumber,
+            String phase,
+            boolean passed,
+            List<PromptFailureCategory> categories
+    ) {
     }
 
     public record CustomPromptVerificationReport(
@@ -17,8 +42,46 @@ public final class AdaptationDtos {
             List<String> deterministicIssues,
             List<String> judgeIssues,
             List<String> missingDimensions,
-            String lastFeedback
+            String lastFeedback,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            List<VerificationAttemptDiagnostic> attemptDiagnostics,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            Map<PromptFailureCategory, Integer> failureCategoryCounts,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            List<PromptFailureCategory> topFailureCategories,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            VerificationFinalFailureType finalFailureType,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            Integer deterministicFailureCount,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            Integer judgeFailureCount
     ) {
+        /**
+         * Backward-compatible constructor: extended diagnostics are unset until later pipeline commits populate them.
+         */
+        public CustomPromptVerificationReport(
+                int attempts,
+                boolean passed,
+                List<String> deterministicIssues,
+                List<String> judgeIssues,
+                List<String> missingDimensions,
+                String lastFeedback
+        ) {
+            this(
+                    attempts,
+                    passed,
+                    deterministicIssues,
+                    judgeIssues,
+                    missingDimensions,
+                    lastFeedback,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+            );
+        }
     }
 
     public record CustomPromptRequest(

@@ -273,7 +273,7 @@ const READY_MADE_PROMPTS = [
 ] as const
 
 export function CustomPromptsPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
 
   const [profiles, setProfiles] = useState<StudentProfile[]>([])
   const [loading, setLoading] = useState(true)
@@ -893,6 +893,7 @@ export function CustomPromptsPage() {
                     <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>{t('readyMadePromptsTitle')}</span>
                   </div>
                   <div
+                    className={`ready-prompts-grid${language === 'KA' ? ' ready-prompts-grid--ka' : ''}`}
                     style={{
                       display: 'grid',
                       gridTemplateColumns: 'repeat(auto-fill, minmax(17.5rem, 1fr))',
@@ -907,7 +908,7 @@ export function CustomPromptsPage() {
                         <button
                           key={readyPrompt.id}
                           type="button"
-                          className={`secondary-button ready-prompt-chip${isSelected ? ' is-selected' : ''}`}
+                          className={`secondary-button ready-prompt-chip${isSelected ? ' is-selected' : ''}${language === 'KA' ? ' ready-prompt-chip--ka' : ''}`}
                           aria-pressed={isSelected}
                           aria-label={`${promptTitle}. ${promptDescription}`}
                           title={promptDescription}
