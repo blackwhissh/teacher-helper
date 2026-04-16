@@ -4,6 +4,8 @@ import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptInternalUnitRequ
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptInternalUnitResponse;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedUnitPlanResponse;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptPdfRequest;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptFeedbackRequest;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptFeedbackResponse;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptRequest;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
 import com.newton.teacher_helper.student.StudentProfile;
@@ -40,17 +42,20 @@ public class AdaptationController {
     private final UserRepository userRepository;
     private final AdaptationService adaptationService;
     private final AdaptationPdfService adaptationPdfService;
+    private final CustomPromptFeedbackService customPromptFeedbackService;
 
     public AdaptationController(UnitPlanRepository unitPlanRepository,
                                 StudentProfileRepository studentProfileRepository,
                                 UserRepository userRepository,
                                 AdaptationService adaptationService,
-                                AdaptationPdfService adaptationPdfService) {
+                                AdaptationPdfService adaptationPdfService,
+                                CustomPromptFeedbackService customPromptFeedbackService) {
         this.unitPlanRepository = unitPlanRepository;
         this.studentProfileRepository = studentProfileRepository;
         this.userRepository = userRepository;
         this.adaptationService = adaptationService;
         this.adaptationPdfService = adaptationPdfService;
+        this.customPromptFeedbackService = customPromptFeedbackService;
     }
 
     @PostMapping("/custom")
@@ -111,6 +116,8 @@ public class AdaptationController {
                 request.taskPrompt(),
                 request.generatedContent(),
                 null,
+                null,
+                null,
                 null
         );
 
@@ -127,6 +134,22 @@ public class AdaptationController {
             log.error("Failed to generate custom prompt PDF for profileId={}",
                     profile != null ? profile.getId() : null, ex);
             return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @PostMapping("/custom/feedback")
+    public ResponseEntity<CustomPromptFeedbackResponse> submitCustomPromptFeedback(
+            @AuthenticationPrincipal UserDetails principal,
+            @Valid @RequestBody CustomPromptFeedbackRequest request
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+        try {
+            return ResponseEntity.ok(customPromptFeedbackService.save(currentUser.getId(), request));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(new CustomPromptFeedbackResponse(null, false, ex.getMessage()));
         }
     }
 

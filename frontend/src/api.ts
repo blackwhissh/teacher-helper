@@ -278,6 +278,8 @@ export interface CustomPromptResponse {
   generatedContent: string | null
   errorMessage: string | null
   verificationReport: CustomPromptVerificationReport | null
+  correlationId?: string | null
+  promptVersion?: string | null
 }
 
 export interface CustomPromptVerificationReport {
@@ -287,6 +289,46 @@ export interface CustomPromptVerificationReport {
   judgeIssues: string[]
   missingDimensions: string[]
   lastFeedback: string | null
+  attemptDiagnostics?: Array<{
+    attemptNumber: number
+    phase: string
+    passed: boolean
+    categories: string[]
+  }>
+  failureCategoryCounts?: Record<string, number>
+  topFailureCategories?: string[]
+  finalFailureType?: string
+  deterministicFailureCount?: number
+  judgeFailureCount?: number
+}
+
+export type PromptFeedbackVerdict = 'GOOD' | 'NEEDS_IMPROVEMENT'
+export type PromptFeedbackReasonTag =
+  | 'TOO_GENERIC'
+  | 'WRONG_LANGUAGE'
+  | 'MISSED_TASK'
+  | 'FORMATTING'
+  | 'OTHER'
+
+export interface CustomPromptFeedbackRequest {
+  correlationId: string
+  studentProfileId?: number | null
+  preferredLanguage?: string
+  creativityMode?: string
+  promptVersion: string
+  promptHash: string
+  outputHash: string
+  verdict: PromptFeedbackVerdict
+  reasonTags?: PromptFeedbackReasonTag[]
+  comment?: string | null
+  verificationSnapshot?: CustomPromptVerificationReport | null
+  createdAt?: string
+}
+
+export interface CustomPromptFeedbackResponse {
+  feedbackId: string | null
+  accepted: boolean
+  message: string
 }
 
 export interface CustomPromptPdfRequest {
@@ -310,6 +352,13 @@ export async function downloadCustomPromptPdf(request: CustomPromptPdfRequest): 
   const { data } = await api.post('/api/adaptations/custom/download-pdf', request, {
     responseType: 'blob',
   })
+  return data
+}
+
+export async function submitCustomPromptFeedback(
+  request: CustomPromptFeedbackRequest
+): Promise<CustomPromptFeedbackResponse> {
+  const { data } = await api.post<CustomPromptFeedbackResponse>('/api/adaptations/custom/feedback', request)
   return data
 }
 
