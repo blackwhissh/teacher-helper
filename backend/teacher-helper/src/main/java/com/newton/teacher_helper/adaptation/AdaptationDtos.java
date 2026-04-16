@@ -3,7 +3,9 @@ package com.newton.teacher_helper.adaptation;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.newton.teacher_helper.adaptation.customprompt.PromptFailureCategory;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 import java.util.List;
@@ -100,7 +102,9 @@ public final class AdaptationDtos {
             String taskPrompt,
             String generatedContent,
             String errorMessage,
-            CustomPromptVerificationReport verificationReport
+            CustomPromptVerificationReport verificationReport,
+            String correlationId,
+            String promptVersion
     ) {
     }
 
@@ -109,6 +113,42 @@ public final class AdaptationDtos {
             String preferredLanguage,
             String taskPrompt,
             @NotEmpty String generatedContent
+    ) {
+    }
+
+    public enum PromptFeedbackVerdict {
+        GOOD,
+        NEEDS_IMPROVEMENT
+    }
+
+    public enum PromptFeedbackReasonTag {
+        TOO_GENERIC,
+        WRONG_LANGUAGE,
+        MISSED_TASK,
+        FORMATTING,
+        OTHER
+    }
+
+    public record CustomPromptFeedbackRequest(
+            @NotBlank String correlationId,
+            Long studentProfileId,
+            String preferredLanguage,
+            String creativityMode,
+            @NotBlank String promptVersion,
+            @NotBlank String promptHash,
+            @NotBlank String outputHash,
+            @NotNull PromptFeedbackVerdict verdict,
+            List<PromptFeedbackReasonTag> reasonTags,
+            @Size(max = 500) String comment,
+            CustomPromptVerificationReport verificationSnapshot,
+            Instant createdAt
+    ) {
+    }
+
+    public record CustomPromptFeedbackResponse(
+            String feedbackId,
+            boolean accepted,
+            String message
     ) {
     }
 

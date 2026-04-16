@@ -29,7 +29,7 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -60,7 +60,7 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"repaired\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -89,7 +89,7 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -126,7 +126,7 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper());
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",

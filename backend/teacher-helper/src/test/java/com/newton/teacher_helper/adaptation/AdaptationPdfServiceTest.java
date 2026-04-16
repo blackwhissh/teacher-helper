@@ -22,7 +22,9 @@ class AdaptationPdfServiceTest {
                 "ეს არის ადაპტირებული პასუხი ქართულ ენაზე.\n\n"
                         + "დაალაგეთ მოვლენები თანმიმდევრობით და შეავსეთ გამოტოვებული სიტყვები.",
                 null,
-                null
+                null,
+                "corr-test",
+                "strict-v2"
         );
 
         byte[] pdf = service.generateCustomPromptPdf(response);

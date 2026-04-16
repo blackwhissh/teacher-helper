@@ -16,42 +16,42 @@ class CustomPromptDeterministicComplianceTest {
     @Test
     void enMode_cleanTeacherContent_hasNoIssues() {
         String text = "1. Read the paragraph.\n2. Circle two key words.\n3. Match each word to a picture.";
-        List<String> issues = CustomPromptDeterministicCompliance.issues(text, "EN");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues(text, "EN");
         assertTrue(issues.isEmpty(), issues::toString);
     }
 
     @Test
     void enMode_detectsGreetingAtStart() {
-        List<String> issues = CustomPromptDeterministicCompliance.issues("Greetings\n\nStep 1: Do X.", "EN");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues("Greetings\n\nStep 1: Do X.", "EN");
         assertFalse(issues.isEmpty());
-        assertTrue(issues.stream().anyMatch(s -> s.contains("greeting")));
+        assertTrue(issues.stream().anyMatch(s -> s.message().contains("greeting")));
     }
 
     @Test
     void enMode_detectsCodeFence() {
-        List<String> issues = CustomPromptDeterministicCompliance.issues("```\nfoo\n```", "EN");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues("```\nfoo\n```", "EN");
         assertFalse(issues.isEmpty());
-        assertTrue(issues.stream().anyMatch(s -> s.contains("code fences")));
+        assertTrue(issues.stream().anyMatch(s -> s.message().contains("code fences")));
     }
 
     @Test
     void enMode_detectsAsAnAi() {
-        List<String> issues = CustomPromptDeterministicCompliance.issues("As an AI, here is the adaptation.", "EN");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues("As an AI, here is the adaptation.", "EN");
         assertFalse(issues.isEmpty());
     }
 
     @Test
     void kaMode_georgianTextPassesRatio() {
         String text = "დავალება:\n1) წაიკითხეთ ტექსტი.\n2) მონიშნეთ მთავარი იდეა.";
-        List<String> issues = CustomPromptDeterministicCompliance.issues(text, "KA");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues(text, "KA");
         assertTrue(issues.isEmpty(), issues::toString);
     }
 
     @Test
     void kaMode_detectsEnglishOnlyOutput() {
-        List<String> issues = CustomPromptDeterministicCompliance.issues("Only English words here for the student.", "KA");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues("Only English words here for the student.", "KA");
         assertFalse(issues.isEmpty());
-        assertTrue(issues.stream().anyMatch(s -> s.contains("Georgian")));
+        assertTrue(issues.stream().anyMatch(s -> s.message().contains("Georgian")));
     }
 
     @Test
@@ -63,39 +63,39 @@ class CustomPromptDeterministicComplianceTest {
     @Test
     void mixedMode_doesNotApplyStrictLanguageRatioChecks() {
         String text = "Use short steps and examples.\n1) წაიკითხეთ ტექსტი.\n2) Match with images.";
-        List<String> issues = CustomPromptDeterministicCompliance.issues(text, "MIXED");
-        assertTrue(issues.stream().noneMatch(s -> s.contains("English mode") || s.contains("Georgian mode")));
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues(text, "MIXED");
+        assertTrue(issues.stream().noneMatch(s -> s.message().contains("English mode") || s.message().contains("Georgian mode")));
     }
 
     @Test
     void detectsUnresolvedPlaceholders() {
-        List<String> issues = CustomPromptDeterministicCompliance.issues(
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues(
                 "1. Give [student name] a checklist for reading task.",
                 "EN"
         );
-        assertTrue(issues.stream().anyMatch(s -> s.contains("placeholder")));
+        assertTrue(issues.stream().anyMatch(s -> s.message().contains("placeholder")));
     }
 
     @Test
     void wrapperOnlyAfterSanitize_isRejectedAsTooShort() {
         String sanitized = CustomPromptDeterministicCompliance.sanitizeForGate("Hi teacher", "EN");
-        List<String> issues = CustomPromptDeterministicCompliance.issues(sanitized, "EN");
-        assertTrue(issues.stream().anyMatch(s -> s.contains("too short")));
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.issues(sanitized, "EN");
+        assertTrue(issues.stream().anyMatch(s -> s.message().contains("too short")));
     }
 
     @Test
     void pointOfViewMismatch_georgianFirstToThird_isDetected() {
         String material = "მე შევირბინე შინ. ვიგდე ახალუხის ჯიბეში ცხელი მჭადის კოკორი.";
         String candidate = "აკაკი შინ შევიდა. მან ჯიბეში ცხელი მჭადი ჩაიდო.";
-        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
-        assertTrue(issues.stream().anyMatch(s -> s.toLowerCase().contains("point-of-view mismatch")));
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        assertTrue(issues.stream().anyMatch(s -> s.message().toLowerCase().contains("point-of-view mismatch")));
     }
 
     @Test
     void pointOfViewSame_georgianFirstPerson_hasNoIssue() {
         String material = "მე შევირბინე შინ და ჯიბეში მჭადი ჩავიდე.";
         String candidate = "მე სახლში შევედი და მჭადის კოკორი ჯიბეში ჩავიდე.";
-        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
         assertTrue(issues.isEmpty(), issues::toString);
     }
 
@@ -103,15 +103,15 @@ class CustomPromptDeterministicComplianceTest {
     void pointOfViewMismatch_englishSecondToThird_isDetected() {
         String material = "You read the text and you underline two key words.";
         String candidate = "He reads the text and underlines two key words.";
-        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
-        assertTrue(issues.stream().anyMatch(s -> s.toLowerCase().contains("point-of-view mismatch")));
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
+        assertTrue(issues.stream().anyMatch(s -> s.message().toLowerCase().contains("point-of-view mismatch")));
     }
 
     @Test
     void pointOfView_roleNounsOnly_doNotTriggerMismatch() {
         String material = "You read the text and then you identify the main idea.";
         String candidate = "The student reads the text and identifies the main idea.";
-        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
         assertTrue(issues.isEmpty(), issues::toString);
     }
 
@@ -119,7 +119,7 @@ class CustomPromptDeterministicComplianceTest {
     void pointOfViewSame_englishFirstWithContractions_hasNoIssue() {
         String material = "I'm reading and I've already found the main idea.";
         String candidate = "I'd summarize it and I'll write my answer next.";
-        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "EN");
         assertTrue(issues.isEmpty(), issues::toString);
     }
 
@@ -127,15 +127,15 @@ class CustomPromptDeterministicComplianceTest {
     void pointOfViewMismatch_georgianSecondToFirst_isDetected() {
         String material = "შენ წაიკითხე ტექსტი და შენს რვეულში პასუხი დაწერე.";
         String candidate = "მე წავიკითხე ტექსტი და ჩემს რვეულში პასუხი დავწერე.";
-        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
-        assertTrue(issues.stream().anyMatch(s -> s.toLowerCase().contains("point-of-view mismatch")));
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        assertTrue(issues.stream().anyMatch(s -> s.message().toLowerCase().contains("point-of-view mismatch")));
     }
 
     @Test
     void pointOfViewSame_georgianThirdPerson_hasNoIssue() {
         String material = "ის კლასში შევიდა და მან სავარჯიშო შეასრულა.";
         String candidate = "ისინი დაბრუნდნენ და მათ დავალება შეასრულეს.";
-        List<String> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.pointOfViewIssues(material, candidate, "KA");
         assertTrue(issues.isEmpty(), issues::toString);
     }
 }
