@@ -3,7 +3,9 @@ import {
   downloadCustomPromptPdf,
   listStudentProfiles,
   runCustomPrompt,
+  submitCustomPromptFeedback,
   type CustomPromptVerificationReport,
+  type PromptFeedbackReasonTag,
   type StudentProfile,
 } from '../api'
 import { useLanguage } from '../LanguageContext'
@@ -289,6 +291,11 @@ export function CustomPromptsPage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [customError, setCustomError] = useState<string | null>(null)
   const [customVerificationReport, setCustomVerificationReport] = useState<CustomPromptVerificationReport | null>(null)
+  const [customCorrelationId, setCustomCorrelationId] = useState<string | null>(null)
+  const [customPromptVersion, setCustomPromptVersion] = useState<string>('strict-v2')
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
+  const [negativeReasonTags, setNegativeReasonTags] = useState<PromptFeedbackReasonTag[]>([])
   const [selectedReadyPromptId, setSelectedReadyPromptId] = useState<string | null>(null)
 
   const [screenshotFiles, setScreenshotFiles] = useState<ScreenshotQueueItem[]>([])
@@ -552,6 +559,9 @@ export function CustomPromptsPage() {
     }
     setCustomError(null)
     setCustomVerificationReport(null)
+    setCustomCorrelationId(null)
+    setFeedbackMessage(null)
+    setNegativeReasonTags([])
     setCustomSubmitting(true)
     try {
       const studentProfileIdForApi =
@@ -579,6 +589,8 @@ export function CustomPromptsPage() {
       }
       setCustomVerificationReport(result.verificationReport ?? null)
       setCustomResult(result.generatedContent ?? '')
+      setCustomCorrelationId(result.correlationId ?? null)
+      setCustomPromptVersion(result.promptVersion ?? 'strict-v2')
     } catch (err) {
       console.error('[CustomPrompt][Generate] Request failed', err)
       setCustomError(t('couldNotGenerate'))
@@ -590,6 +602,61 @@ export function CustomPromptsPage() {
       console.groupEnd()
       setCustomSubmitting(false)
     }
+  }
+
+  const makeSha256LikeHash = async (value: string): Promise<string> => {
+    const input = value.trim()
+    if (!input) {
+      return 'sha256:empty'
+    }
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const encoded = new TextEncoder().encode(input)
+      const digest = await crypto.subtle.digest('SHA-256', encoded)
+      const hashArray = Array.from(new Uint8Array(digest))
+      const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
+      return `sha256:${hashHex}`
+    }
+    return `sha256:${btoa(input).slice(0, 24)}`
+  }
+
+  const sendFeedback = async (verdict: 'GOOD' | 'NEEDS_IMPROVEMENT') => {
+    if (!customResult?.trim()) {
+      return
+    }
+    if (verdict === 'NEEDS_IMPROVEMENT' && negativeReasonTags.length === 0) {
+      setFeedbackMessage('Please select at least one reason for negative feedback.')
+      return
+    }
+    setFeedbackSubmitting(true)
+    try {
+      const promptHash = await makeSha256LikeHash(customTaskPrompt)
+      const outputHash = await makeSha256LikeHash(customResult)
+      const response = await submitCustomPromptFeedback({
+        correlationId: customCorrelationId || crypto.randomUUID(),
+        studentProfileId: customStudentId,
+        preferredLanguage,
+        creativityMode,
+        promptVersion: customPromptVersion || 'strict-v2',
+        promptHash,
+        outputHash,
+        verdict,
+        reasonTags: verdict === 'GOOD' ? [] : negativeReasonTags,
+        verificationSnapshot: customVerificationReport,
+        createdAt: new Date().toISOString(),
+      })
+      setFeedbackMessage(response.message)
+    } catch (err) {
+      console.error(err)
+      setFeedbackMessage('Could not submit feedback.')
+    } finally {
+      setFeedbackSubmitting(false)
+    }
+  }
+
+  const toggleReasonTag = (tag: PromptFeedbackReasonTag) => {
+    setNegativeReasonTags((prev) =>
+      prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]
+    )
   }
 
   const handleDownloadCustomPdf = async () => {
@@ -1023,6 +1090,52 @@ export function CustomPromptsPage() {
                       {downloadingPdf ? t('downloadingPdf') : t('downloadPdf')}
                     </button>
                   </div>
+                  <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => void sendFeedback('GOOD')}
+                      disabled={feedbackSubmitting}
+                    >
+                      Good
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => void sendFeedback('NEEDS_IMPROVEMENT')}
+                      disabled={feedbackSubmitting}
+                    >
+                      Needs improvement
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                    {[
+                      ['TOO_GENERIC', 'Too generic'],
+                      ['WRONG_LANGUAGE', 'Wrong language'],
+                      ['MISSED_TASK', 'Missed task'],
+                      ['FORMATTING', 'Formatting'],
+                      ['OTHER', 'Other'],
+                    ].map(([key, label]) => {
+                      const typedKey = key as PromptFeedbackReasonTag
+                      const selected = negativeReasonTags.includes(typedKey)
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          className="secondary-button"
+                          onClick={() => toggleReasonTag(typedKey)}
+                          style={{ opacity: selected ? 1 : 0.7, borderWidth: selected ? 2 : 1 }}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {feedbackMessage && (
+                    <div style={{ fontSize: '0.85rem', color: '#374151', marginBottom: '0.5rem' }}>
+                      {feedbackMessage}
+                    </div>
+                  )}
                   <div className="form-label">{t('customResult')}</div>
                   <div
                     style={{
