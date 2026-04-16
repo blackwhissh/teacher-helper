@@ -4,17 +4,23 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptVerificationReport;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.VerificationAttemptDiagnostic;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.VerificationFinalFailureType;
 import com.newton.teacher_helper.student.StudentProfile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Hard-gated "generate + judge + revise + re-check" loop for Custom Prompts.
@@ -28,10 +34,16 @@ public class CustomPromptAgentOrchestrator {
 
     private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
+    private final boolean strictV2Enabled;
 
-    public CustomPromptAgentOrchestrator(ChatClient.Builder chatClientBuilder, ObjectMapper objectMapper) {
+    public CustomPromptAgentOrchestrator(
+            ChatClient.Builder chatClientBuilder,
+            ObjectMapper objectMapper,
+            @Value("${app.adaptation.custom-prompt.strict-v2-enabled:true}") boolean strictV2Enabled
+    ) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
+        this.strictV2Enabled = strictV2Enabled;
     }
 
     public record HardGateResult(String generatedContent,
@@ -44,7 +56,15 @@ public class CustomPromptAgentOrchestrator {
             boolean passed,
             List<String> judgeIssues,
             List<String> missingDimensions,
-            String lastFeedback
+            String lastFeedback,
+            List<JudgeIssueDetail> categorizedIssues
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record JudgeIssueDetail(
+            String category,
+            String detail
     ) {
     }
 
@@ -66,7 +86,14 @@ public class CustomPromptAgentOrchestrator {
         List<String> deterministicIssues = List.of();
         List<String> judgeIssues = List.of();
         List<String> missingDimensions = List.of();
+        List<PromptComplianceIssue> deterministicTaggedIssues = List.of();
+        List<PromptComplianceIssue> judgeTaggedIssues = List.of();
         String lastFeedback = null;
+        List<VerificationAttemptDiagnostic> attemptDiagnostics = new ArrayList<>();
+        Map<PromptFailureCategory, Integer> categoryCounts = new EnumMap<>(PromptFailureCategory.class);
+        int deterministicFailureCount = 0;
+        int judgeFailureCount = 0;
+        VerificationFinalFailureType finalFailureType = VerificationFinalFailureType.NONE;
 
         String generationSeed = userPrompt;
         boolean lastFailureDeterministicOnly = false;
@@ -104,11 +131,21 @@ public class CustomPromptAgentOrchestrator {
 
                 String sanitizedCandidate = CustomPromptDeterministicCompliance.sanitizeForGate(candidate, preferredLanguageNormalized);
 
-                deterministicIssues = CustomPromptDeterministicCompliance.issues(sanitizedCandidate, preferredLanguageNormalized);
-                deterministicIssues.addAll(
+                deterministicTaggedIssues = CustomPromptDeterministicCompliance.issues(sanitizedCandidate, preferredLanguageNormalized);
+                deterministicTaggedIssues.addAll(
                         CustomPromptDeterministicCompliance.pointOfViewIssues(material, sanitizedCandidate, preferredLanguageNormalized)
                 );
+                deterministicIssues = CustomPromptDeterministicCompliance.toMessages(deterministicTaggedIssues);
                 if (!deterministicIssues.isEmpty()) {
+                    deterministicFailureCount++;
+                    finalFailureType = VerificationFinalFailureType.DETERMINISTIC;
+                    mergeCategoryCounts(categoryCounts, deterministicTaggedIssues);
+                    attemptDiagnostics.add(new VerificationAttemptDiagnostic(
+                            attemptNumber,
+                            "deterministic",
+                            false,
+                            uniqueCategories(deterministicTaggedIssues)
+                    ));
                     judgeIssues = List.of("Deterministic compliance failed");
                     missingDimensions = deterministicIssues;
                     lastFeedback = "Deterministic compliance failed; forbidden formatting or language constraint detected.";
@@ -142,6 +179,21 @@ public class CustomPromptAgentOrchestrator {
                 judgeIssues = judgeResult.judgeIssues != null ? judgeResult.judgeIssues : List.of();
                 missingDimensions = judgeResult.missingDimensions != null ? judgeResult.missingDimensions : List.of();
                 lastFeedback = judgeResult.lastFeedback;
+                judgeTaggedIssues = normalizeJudgeIssues(judgeResult);
+                mergeCategoryCounts(categoryCounts, judgeTaggedIssues);
+                if (!judgeResult.passed()) {
+                    judgeFailureCount++;
+                    finalFailureType = judgeTaggedIssues.stream()
+                            .anyMatch(i -> i.category() == PromptFailureCategory.JSON_PROTOCOL)
+                            ? VerificationFinalFailureType.JSON_PROTOCOL
+                            : VerificationFinalFailureType.JUDGE;
+                }
+                attemptDiagnostics.add(new VerificationAttemptDiagnostic(
+                        attemptNumber,
+                        "judge",
+                        judgeResult.passed(),
+                        uniqueCategories(judgeTaggedIssues)
+                ));
                 log.info("customPrompt.attempt correlationId={} attempt={} passed={} deterministicIssues={} judgeIssues={}",
                         safeString(correlationId), attemptNumber, judgeResult.passed(), deterministicIssues.size(), judgeIssues.size());
 
@@ -152,7 +204,13 @@ public class CustomPromptAgentOrchestrator {
                             deterministicIssues,
                             judgeIssues,
                             missingDimensions,
-                            lastFeedback
+                            lastFeedback,
+                            attemptDiagnostics,
+                            categoryCounts,
+                            topCategories(categoryCounts),
+                            VerificationFinalFailureType.NONE,
+                            deterministicFailureCount,
+                            judgeFailureCount
                     );
                     return new HardGateResult(sanitizedCandidate, null, report);
                 }
@@ -164,7 +222,13 @@ public class CustomPromptAgentOrchestrator {
                             deterministicIssues,
                             judgeIssues,
                             missingDimensions,
-                            lastFeedback
+                            lastFeedback,
+                            attemptDiagnostics,
+                            categoryCounts,
+                            topCategories(categoryCounts),
+                            finalFailureType,
+                            deterministicFailureCount,
+                            judgeFailureCount
                     );
                     return new HardGateResult(null,
                             "Agent hard-gate failed after " + attemptNumber + " attempts.",
@@ -173,13 +237,30 @@ public class CustomPromptAgentOrchestrator {
             } catch (Exception ex) {
                 log.warn("Custom prompt hard-gate failed mid-loop (attempt={})", attemptIndex + 1, ex);
                 if (attemptIndex == maxAttempts - 1) {
+                    List<PromptComplianceIssue> protocolIssue = List.of(PromptComplianceIssue.of(
+                            PromptFailureCategory.JSON_PROTOCOL,
+                            ex.getClass().getSimpleName() + ": " + safeString(ex.getMessage())
+                    ));
+                    mergeCategoryCounts(categoryCounts, protocolIssue);
+                    attemptDiagnostics.add(new VerificationAttemptDiagnostic(
+                            attemptNumber,
+                            "exception",
+                            false,
+                            uniqueCategories(protocolIssue)
+                    ));
                     CustomPromptVerificationReport report = new CustomPromptVerificationReport(
                             attemptNumber,
                             false,
                             deterministicIssues,
                             judgeIssues,
                             missingDimensions,
-                            ex.getClass().getSimpleName() + ": " + safeString(ex.getMessage())
+                            ex.getClass().getSimpleName() + ": " + safeString(ex.getMessage()),
+                            attemptDiagnostics,
+                            categoryCounts,
+                            topCategories(categoryCounts),
+                            VerificationFinalFailureType.UNKNOWN,
+                            deterministicFailureCount,
+                            judgeFailureCount
                     );
                     return new HardGateResult(null,
                             "Agent hard-gate encountered an error: " + safeString(ex.getMessage()),
@@ -195,7 +276,13 @@ public class CustomPromptAgentOrchestrator {
                 deterministicIssues,
                 judgeIssues,
                 missingDimensions,
-                lastFeedback
+                lastFeedback,
+                attemptDiagnostics,
+                categoryCounts,
+                topCategories(categoryCounts),
+                finalFailureType,
+                deterministicFailureCount,
+                judgeFailureCount
         );
         return new HardGateResult(null, "Agent hard-gate failed.", report);
     }
@@ -259,6 +346,7 @@ public class CustomPromptAgentOrchestrator {
 
                 Rewrite instructions:
                 - Fix the listed issues/missing dimensions.
+                - Fix categories first: %s
                 - Preserve the required language constraint.
                 - Keep the output tightly teacher-ready.
                 - Match the teacher task scope exactly; do not omit requested sections or add unrequested content.
@@ -271,7 +359,8 @@ public class CustomPromptAgentOrchestrator {
                 safeString(priorCandidate),
                 safeString(joinIssues(judgeIssues)),
                 safeString(joinIssues(missingDimensions)),
-                safeString(lastFeedback)
+                safeString(lastFeedback),
+                safeString(joinIssues(strictV2Enabled ? judgeIssues : List.of()))
         );
 
         return chatClient
@@ -434,7 +523,8 @@ public class CustomPromptAgentOrchestrator {
                 false,
                 List.of("Judge JSON parse failed after repair attempt"),
                 List.of("Judge output was not valid JSON"),
-                "JSON parse error"
+                "JSON parse error",
+                List.of(new JudgeIssueDetail(PromptFailureCategory.JSON_PROTOCOL.name(), "Judge output was not valid JSON"))
         );
     }
 
@@ -454,7 +544,8 @@ public class CustomPromptAgentOrchestrator {
                     false,
                     List.of("Judge returned empty result"),
                     List.of("Judge output was empty"),
-                    "Judge output was empty"
+                    "Judge output was empty",
+                    List.of(new JudgeIssueDetail(PromptFailureCategory.JSON_PROTOCOL.name(), "Judge output was empty"))
             );
         }
         List<String> normalizedJudgeIssues = raw.judgeIssues() != null ? raw.judgeIssues() : List.of();
@@ -469,14 +560,16 @@ public class CustomPromptAgentOrchestrator {
                     raw.passed(),
                     normalizedJudgeIssues,
                     normalizedMissingDimensions,
-                    feedback
+                    feedback,
+                    raw.categorizedIssues() != null ? raw.categorizedIssues() : List.of()
             );
         }
         return new JudgeResult(
                 false,
                 normalizedJudgeIssues,
                 normalizedMissingDimensions,
-                feedback.isBlank() ? "Judge reported unresolved issues." : feedback
+                feedback.isBlank() ? "Judge reported unresolved issues." : feedback,
+                raw.categorizedIssues() != null ? raw.categorizedIssues() : List.of()
         );
     }
 
@@ -494,6 +587,66 @@ public class CustomPromptAgentOrchestrator {
             return "-";
         }
         return String.join("; ", items);
+    }
+
+    private static List<PromptFailureCategory> uniqueCategories(List<PromptComplianceIssue> issues) {
+        if (issues == null || issues.isEmpty()) {
+            return List.of();
+        }
+        return issues.stream().map(PromptComplianceIssue::category).distinct().toList();
+    }
+
+    private static void mergeCategoryCounts(Map<PromptFailureCategory, Integer> target, List<PromptComplianceIssue> issues) {
+        if (target == null || issues == null || issues.isEmpty()) {
+            return;
+        }
+        for (PromptComplianceIssue issue : issues) {
+            target.merge(issue.category(), 1, Integer::sum);
+        }
+    }
+
+    private static List<PromptFailureCategory> topCategories(Map<PromptFailureCategory, Integer> counts) {
+        if (counts == null || counts.isEmpty()) {
+            return List.of();
+        }
+        return counts.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
+                .limit(3)
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    private static List<PromptComplianceIssue> normalizeJudgeIssues(JudgeResult judgeResult) {
+        List<PromptComplianceIssue> out = new ArrayList<>();
+        if (judgeResult == null) {
+            return out;
+        }
+        if (judgeResult.categorizedIssues() != null && !judgeResult.categorizedIssues().isEmpty()) {
+            for (JudgeIssueDetail issue : judgeResult.categorizedIssues()) {
+                PromptFailureCategory category = parseCategory(issue.category());
+                out.add(PromptComplianceIssue.of(category, safeString(issue.detail())));
+            }
+            return out;
+        }
+        if (judgeResult.judgeIssues() != null) {
+            out.addAll(judgeResult.judgeIssues().stream().map(PromptComplianceIssue::fromLegacyMessage).toList());
+        }
+        if (judgeResult.missingDimensions() != null) {
+            out.addAll(judgeResult.missingDimensions().stream()
+                    .map(s -> PromptComplianceIssue.of(PromptFailureCategory.RUBRIC_GAP, s))
+                    .toList());
+        }
+        return out;
+    }
+
+    private static PromptFailureCategory parseCategory(String raw) {
+        String value = safeString(raw).toUpperCase(Locale.ROOT);
+        for (PromptFailureCategory category : PromptFailureCategory.values()) {
+            if (category.name().equals(value)) {
+                return category;
+            }
+        }
+        return PromptFailureCategory.TASK_FIDELITY;
     }
 
     private static String safeString(String value) {

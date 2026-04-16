@@ -315,7 +315,9 @@ public class AdaptationService {
                         safeString(taskPrompt),
                         safeString(gateResult.generatedContent()),
                         null,
-                        gateResult.verificationReport()
+                        gateResult.verificationReport(),
+                        correlationId,
+                        "strict-v2"
                 );
                 writeCachedCustomPrompt(cacheKey, response);
                 log.info("customPrompt.completed correlationId={} passed=true attempts={} durationMs={}",
@@ -336,7 +338,9 @@ public class AdaptationService {
                     safeString(taskPrompt),
                     null,
                     gateResult.errorMessage(),
-                    gateResult.verificationReport()
+                    gateResult.verificationReport(),
+                    correlationId,
+                    "strict-v2"
             );
         } catch (Exception ex) {
             log.error(
@@ -356,7 +360,9 @@ public class AdaptationService {
                     safeString(taskPrompt),
                     null,
                     "Gemini generation failed: " + safeErrorMessage(ex),
-                    null
+                    null,
+                    correlationId,
+                    "strict-v2"
             );
         }
     }
