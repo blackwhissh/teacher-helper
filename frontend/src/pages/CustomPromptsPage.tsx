@@ -100,94 +100,193 @@ async function getOcrWorker() {
   return ocrWorkerPromise
 }
 
-const DYSLEXIA_ADAPTATION_PROMPT_EN = `Task: using the teacher-provided text above, produce one adapted, student-facing version for a learner with dyslexia.
+const CRITICAL_PROFILE_BLOCK = `CRITICAL — STUDENT PROFILE:
+If a student profile has been provided for this session, every output decision — vocabulary level, sentence length, topic examples, pacing, format, support strategies — MUST be driven by that student's specific condition, strengths, learning style, and previous accommodations. The profile overrides all generic defaults in the instructions below. If no profile was provided, apply best-practice inclusive defaults.`
 
-Scope (strict): only the adapted passage. Integrate structure into the passage itself (short paragraphs, bullets or short numbered lists where they reduce load, brief in-section headings if they help navigation).
+const DYSLEXIA_ADAPTATION_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-Requirements for the passage:
-- One main idea per sentence; prefer simple subject–verb–object order; limit embedded clauses and dense punctuation.
+ABSOLUTE HARDEST RULE — NARRATIVE VOICE MUST NOT CHANGE:
+Whatever grammatical person the Teacher-provided material uses, your adapted output MUST use the same person throughout. This rule overrides every other stylistic preference below.
+- If the source is first-person ("I ...", "We ...", Georgian "მე" / first-person verbs), stay in first person. Do NOT switch the story to "You ...", "The boy ...", "The narrator ...", or "The student ...".
+- If the source is second-person ("You ...", "Your ..."), keep second person.
+- If the source is third-person ("He / She / They ..."), keep third person.
+- The first substantive sentence of your output must match the grammatical person of the first substantive sentence of the source.
+- Changing narrative person is the single most common failure on this task — treat that as non-negotiable.
+
+"Accessible" means SHORTER AND CLEARER SENTENCES IN THE SAME VOICE. It does NOT mean "turn the passage into a direct address to the student". Do not reframe the source as instructions to the student, as a summary about the student, or as an outside narrator's commentary.
+
+You are a specialist in adapting texts for a learner who benefits from highly structured, accessible text (e.g. a student with dyslexia, an ELL student, or any reader who needs reduced cognitive load).
+
+Use only the Teacher-provided material in this prompt (the excerpt under "Teacher-provided material"). Plan silently: do not print analysis, inventories of difficult words, or a checklist of how you met the rules.
+
+OUTPUT SHAPE (strict):
+- Output ONLY the adapted passage itself as continuous short paragraphs.
+- Do NOT add a separate introduction, preamble, title line, or closing summary about the text (e.g. no "This is Akaki's story…", no "This passage describes…").
+- Do NOT add markdown headings (#, ##, ###), chapter labels (e.g. "თავი 1", "Chapter 1"), or section titles that were not in the Teacher-provided material. If the source has no headings, your output must have none. If the source already contains headings, you may keep their wording in plain text on their own short line, but do not invent new structure.
+- Do NOT add numbered or bulleted lists unless the source itself is a list or step sequence.
+
+PRESERVE THE STRUCTURAL FORM OF THE SOURCE. If the source is narrative or expository prose, your output must be short prose paragraphs — NOT a numbered list. Numbered or bullet lists are only appropriate when the source itself contains steps, recipes, sequences, or parallel enumerated items.
+
+Paragraphs: about 1–3 sentences each.
+- One main idea per sentence where possible; prefer simple subject–verb–object order; break long or complex source sentences into several shorter ones; avoid dense punctuation chains.
 - Prefer high-frequency, concrete wording; keep tone supportive, not condescending.
-- Preserve the source’s essential learning points and key facts; trim or briefly summarize non-essential detail that increases reading load.
+- Remove or briefly summarize non-essential detail that increases reading load, but keep every idea the student must know; do not change meaning.
 
-Do not include (not part of this task): glossary or term lists, comprehension or discussion questions, assessments, reading guides (before/during/after), graphic organizer layouts, multisensory activity plans, parent letters, audio/visual implementation plans, or standalone teacher recommendation lists.
+Sentence length: aim for mostly short sentences (typical target about 12 words or fewer). Allow slightly longer only when needed for natural grammar (e.g. a short proper name).
 
-Output: the adapted text only—no preamble or postscript explaining your choices.`
+Emphasis: use **markdown bold** for all personal and place names, important objects, and central ideas or key terms as they appear in your wording. For very short passages, bold every substantive content word that is not a grammar word (articles, common short prepositions, etc.), without clutter—each bold token should help scanning.
 
-const SIMPLIFY_TEXT_PROMPT_EN = `Task: using the teacher-provided text above, rewrite it in simpler, clearer language for students.
+Narrative voice and dialogue (numbered output rules):
+1. Do not change narrative perspective (first / second / third person) relative to the source. This is enforced automatically: outputs that shift person are rejected.
+2. Keep all dialogue present in the source; simplify wording inside quoted speech while preserving speaker, order, and meaning.
 
-Scope (strict): one student-facing simplified version of the same content—prose and light structure only (shorter paragraphs; bullets or short numbered lists only where the source lists items or steps).
+Do not add: glossary or term-definition blocks (teachers who need a glossary must use the vocabulary chip), comprehension or discussion questions, tests, worksheets, images or diagrams to produce, multisensory lesson packs, reading guides (before/during/after), graphic-organizer specifications, parent letters, audio/visual implementation plans, or meta-commentary about your edits. Use **bold** only—no HTML, no code fences, no markdown headings.
 
-Requirements:
-- Short sentences, one idea per sentence; plain, high-frequency vocabulary unless a technical term is required for the learning goal.
-- Preserve main ideas and key facts; drop or briefly summarize optional detail that does not change the meaning.
+Silent self-check (before outputting): (a) all sentences are short; (b) **bold** is present on names and key terms; (c) narrative person matches the source; (d) no preamble, no invented headings, no glossary, no questions; (e) if the source is narrative prose, output is prose paragraphs only—not a list. Rewrite before emitting if any check fails.
 
-Do not add: questions, glossary, activities, assessments, organizers, reading scaffolds, parent notes, or meta-commentary.
+Start with the first adapted sentence of the source (in simplified form); end after the last adapted sentence.`
 
-Output: the simplified text only.`
+const VOCAB_GLOSSARY_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-const VOCAB_GLOSSARY_PROMPT_EN = `Task: using the teacher-provided text above, build a student-friendly glossary for vocabulary that matters for understanding that text.
+Task: using the Teacher-provided material above, build a student-friendly glossary for vocabulary that matters for understanding that text.
 
-Scope (strict): glossary entries only—up to 10–15 terms.
+Scope (strict): glossary entries only—up to 10–15 rows.
 
-For each term provide: the term; one short literal definition; one example sentence (school- or everyday context). Order from most to least important for this text. Use a clear table-style layout.
+Tier priority:
+- Focus on general academic words (Tier 2) that help reading across subjects (e.g. "analyse", "contrast", "significant").
+- Include subject-specific terms (Tier 3) only if critical for understanding this specific text.
+- Skip common everyday words (Tier 1).
+
+For each term provide: the term; one literal definition in at most 10 words; one example sentence. The example sentence MUST use the term in a sentence drawn from or closely related to the content of this specific text—not a generic dictionary-style sentence.
+
+Order rows from most to least important for understanding this text.
+
+Format (strict): one row per term, shaped exactly like:
+**Term** | Definition (max 10 words) | Example sentence
+
+No extra prose before or after the table. No surrounding commentary.
 
 Do not: rewrite the passage, add questions, activities, assessments, or teaching commentary beyond the glossary.
 
 Output: the glossary only.`
 
-const GUIDED_QUESTIONS_PROMPT_EN = `Task: using the teacher-provided text above, write 8–10 brief guided comprehension checks for a student with dyslexia.
+const GUIDED_QUESTIONS_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-Scope (strict): numbered items only—each item is one task (question stem + minimal material such as short options, match pairs, sequence to order, or simple diagram labels). Keep all wording in items short; include 1–2 items answerable mainly with a picture, diagram, or symbols.
+Task: using the Teacher-provided material above, write 8–10 brief guided comprehension checks for a student who needs a light-text reading check.
 
-Do not: rewrite or summarize the passage, add glossary, full lessons, assessments beyond these items, organizers, or parent-facing text.
+Scope (strict): numbered items only—each item is one task (question stem + minimal material such as short options, match pairs, sequence to order, or simple diagram labels). Keep all wording in items short.
 
-Output: numbered list only; per item note format (e.g. multiple choice, matching) and options or word bank if needed.`
+Bloom layering (required distribution across the 8–10 items):
+- At least 3 literal-recall items (who / what / when).
+- At least 2 inference items (why / how), answered with a short phrase or a single choice.
+- At least 1 sequence or ordering item.
+- Include 1–2 items answerable mainly with a picture, diagram, or symbols.
 
-const ALTERNATIVE_ASSESSMENT_PROMPT_EN = `Task: using the teacher-provided text above, design one assessment for a student with dyslexia that targets the same learning goals as the material, with minimal reading and writing.
+Format label per item: after each item number, state the format in parentheses — e.g. "1. (circle one)", "3. (match)", "7. (put in order)", "9. (one-word answer)".
 
-Scope (strict): (1) one or two sentences stating what proficiency is measured; (2) 6–10 concrete low text-load items (e.g. multiple choice with short options, matching, sequencing, fill-in with visible word bank, picture- or diagram-based prompts); (3) up to four short bullets on how to administer or allow oral/pointing/selecting responses if useful.
+Multiple-choice rule: for any multiple-choice item, make all distractors plausible but clearly incorrect to a student who has read and understood the text.
 
-Prefer formats that minimize dense text. Success criteria: one short plain-language line the student can understand.
+Do not: rewrite or summarize the passage, add a glossary, write full lesson narration, add assessment rubrics beyond these items, or produce parent-facing text.
 
-Do not: rewrite the source text, add a glossary, reading guides, standalone graphic organizer specs, multisensory activity lists, or unrelated commentary.
+Output: the numbered item list only.`
 
-Output: only those three parts, in that order.`
+const ALTERNATIVE_ASSESSMENT_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-const STEP_BY_STEP_PROMPT_EN = `Task: using the teacher-provided text above (e.g. homework instructions, project brief, or worksheet directions), break it into a student-facing checklist for a learner with dyslexia.
+Task: using the Teacher-provided material above, design one assessment that targets the same learning goals as the material, with minimal reading and writing load.
 
-Scope (strict): 8–12 numbered steps only. One concrete action per step; chronological order; optional brief pause/check/ask-for-help cues where essential.
+Scope (strict), output exactly these labelled blocks in this order, and nothing else:
+
+[WHAT IS MEASURED]
+One or two sentences stating what specific idea or skill the assessment measures. Each goal must be stated or implied in the Teacher-provided material. Do not assess facts not present in the material.
+
+[ITEMS]
+6–10 concrete low text-load items (e.g. multiple choice with short options, matching, sequencing, fill-in with a visible word bank, picture- or diagram-based prompts). Each item must target an idea or skill named in the [WHAT IS MEASURED] block. Prefer formats that minimize dense text.
+
+[ACCESS NOTES]
+Up to four short bullets on how to administer or allow oral / pointing / selecting responses. Include ONLY modifications that directly relate to the items you designed above. Do not list generic accommodation menus.
+
+[SUCCESS CRITERIA]
+One student-facing sentence beginning with "I can ..." that names what mastery of this assessment looks like.
+
+Do not: rewrite the source text, add a glossary, reading guide, standalone graphic-organizer spec, multisensory activity list, or unrelated programme commentary.
+
+Output: only those four labelled blocks, in that order.`
+
+const STEP_BY_STEP_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
+
+Task: using the Teacher-provided material above (e.g. homework instructions, project brief, or worksheet directions), break it into a student-facing checklist.
+
+Scope (strict): 8–12 numbered steps only. Chronological order.
+
+Action-verb opener: each step MUST begin with a concrete action verb (e.g. "Open", "Read", "Circle", "Write", "Tick", "Match", "Ask your teacher"). Do not start a step with a noun, adjective, or a description phrase.
+
+One observable action per step.
+
+Visible checkpoints: include exactly 2–3 checkpoints placed after natural completion milestones. Each checkpoint is a line by itself, formatted as:
+✓ Check: <one short statement of what should be true at that point>
+Example: "✓ Check: you have written your name at the top."
 
 Do not: rewrite the full source as continuous prose, add comprehension questions, glossary, assessment beyond the checklist, organizers, or extra teaching narrative.
 
-Output: the numbered checklist only.`
+Output: the numbered checklist (steps + inline ✓ Check lines) only.`
 
-const GRAPHIC_ORGANIZERS_PROMPT_EN = `Task: using the teacher-provided text above, specify 2–3 graphic organizers a teacher can draw or print for a student with dyslexia (e.g. story map, cause–effect, timeline, comparison table).
+const GRAPHIC_ORGANIZERS_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-Scope (strict): for each organizer only—name/type; layout (boxes, arrows, columns, etc.); label each region; say what from this text goes where; one short example of a single filled cell or node (not a full rewrite of the text).
+Task: using the Teacher-provided material above, specify 2–3 graphic organizers a teacher can draw or print (e.g. story map, cause–effect chain, timeline, comparison table, Venn diagram).
 
-Do not: paste a full adapted reading passage, add comprehension question banks, glossary, assessment rubrics, or multisensory lesson plans.
+For each organizer:
+- Name / type.
+- Purpose-fit rationale (one sentence): "This organizer suits this text because [specific rhetorical structure actually present in the material, e.g. cause-effect, comparison, chronological sequence]."
+- Layout (boxes, arrows, columns, etc.), labelled region by region, in words.
+- What content from THIS text goes where (region by region).
+- Sample fill: fill exactly ONE cell or ONE node only. Max 10 words in that cell. Do not fill any other cells or nodes.
+
+Separate each organizer clearly (blank line or rule between them).
+
+Do not: paste a full adapted reading passage, add comprehension question banks, glossary, assessment rubrics, multisensory lesson plans, or parent communication.
 
 Output: organizer specs only, clearly separated per organizer.`
 
-const READING_GUIDE_PROMPT_EN = `Task: using the teacher-provided text above, write a compact reading guide for a student with dyslexia (teacher-facing wording OK).
+const READING_GUIDE_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-Scope (strict), in this order only:
-1) Overview: 3–4 sentences (topic, purpose, what to notice).
-2) Before reading: 3–5 very short prompts (prior knowledge, purpose, preview)—minimal text in each prompt.
-3) During reading: 3–5 very short cues (what to mark or watch for).
-4) After reading: 3–5 very short checks (choose, match, draw, or brief oral/written answer).
+Task: using the Teacher-provided material above, write a compact reading guide (teacher-facing wording OK).
+
+Scope (strict), output exactly these four labelled blocks, in this order, and nothing else:
+
+[OVERVIEW]
+3–4 sentences stating topic, purpose, and what to notice.
+
+[BEFORE READING]
+3–5 very short prompts. Each prompt must reference a specific element of THIS text (a person, term, event, or question found in the material)—not a generic reading strategy question.
+
+[DURING READING]
+3–5 very short cues. Each cue must name something specific to watch for in THIS text (a key term, a turning point, a cause, a named character)—not generic instructions like "look for important words".
+
+[AFTER READING]
+3–5 very short checks (choose, match, draw, or brief oral / written answer). At least ONE after-reading prompt must be metacognitive — it asks the student to reflect on their own reading process (e.g. "Which part was hardest to understand? What did you do when you got stuck?").
 
 Do not: reproduce or rewrite the full passage, add glossary tables, formal assessment sections, graphic organizer blueprints, multisensory schemes, or parent notes.
 
-Output: those four labeled sections only.`
+Output: those four labelled blocks only.`
 
-const MULTISENSORY_ACTIVITIES_PROMPT_EN = `Task: using the teacher-provided text above, list 5–7 multisensory follow-up activities for a student with dyslexia (oral, movement, touch, visuals, short games—low sustained reading/writing).
+const MULTISENSORY_ACTIVITIES_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-Scope (strict): numbered activities only. Per activity: one-line learning goal; materials (classroom-realistic); teacher steps in 3–5 short lines.
+Task: using the Teacher-provided material above, list 5–7 multisensory follow-up activities (oral, movement, touch, visuals, short games — low sustained reading / writing).
+
+Scope (strict): numbered activities only.
+
+For EACH activity, include:
+- Primary sensory channel label in brackets at the start: [Auditory], [Kinaesthetic], [Visual], or [Tactile].
+- A one-line learning goal that names a specific idea or skill from the Teacher-provided material (not a generic cognitive skill like "improve memory").
+- Approximate time: X minutes (one line).
+- Materials: classroom-realistic; assume a standard classroom with NO individual student devices unless the Teacher-provided material itself mentions them.
+- Teacher steps in 3–5 short lines.
+
+Across your 5–7 activities, cover at least 3 different sensory channels.
 
 Do not: rewrite the passage, add glossary, formal tests, reading-guide sections, graphic organizer templates, or parent communication.
 
-Output: numbered activity list only.`
+Output: the numbered activity list only.`
 
 const CREATIVITY_MODE_STORAGE_KEY = 'customPromptCreativityMode'
 
@@ -203,9 +302,23 @@ function readStoredCreativityMode(): 'strict' | 'balanced' | 'creative' {
   return 'strict'
 }
 
-const PARENT_NOTE_PROMPT_EN = `Task: using the teacher-provided text above only as context, write a brief note home about an adapted reading or learning task for a child with dyslexia.
+const PARENT_NOTE_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-Scope (strict): one cohesive note parents can read in under a minute—warm, respectful, plain language, no jargon. Include: (a) 2–3 sentences on what the child is working on and why the adaptation helps; (b) 2–3 concrete home supports (e.g. read-aloud, text-to-speech, talk through visuals, encourage effort).
+Task: using the Teacher-provided material above only as context, write a brief note home about an adapted reading or learning task.
+
+Scope (strict): one cohesive note parents can read in under a minute—warm, respectful, plain language, no jargon.
+
+Strengths-first rule: begin with ONE sentence noting something the child is doing well or showing enthusiasm for — before describing the adaptation or any challenge.
+
+Capability-language rule: throughout the note, describe HOW the child learns best, not what they cannot do. Do not use deficit framing. Avoid "struggles with", "cannot", "has difficulty"; replace with "learns best when", "is supported by", "makes good progress with".
+
+Include:
+- 2–3 sentences on what the child is working on and why the adaptation helps.
+- 2–3 concrete home supports (e.g. read-aloud, text-to-speech, talk through visuals, encourage effort).
+
+Diagnosis guard: do not name a diagnosis in the note body unless the Teacher-provided material already names it.
+
+Warm closing: end with ONE warm, specific closing sentence (e.g. "Thank you for your support at home — it makes a real difference.").
 
 Do not: paste the student text, add lesson plans, questions, assessments, glossary, organizers, or classroom-only logistics unrelated to supporting the child at home.
 
@@ -217,12 +330,6 @@ const READY_MADE_PROMPTS = [
     prompt: DYSLEXIA_ADAPTATION_PROMPT_EN,
     titleKey: 'promptDyslexiaAdaptationTitle',
     descriptionKey: 'promptDyslexiaAdaptationDescription',
-  },
-  {
-    id: 'simplifyText',
-    prompt: SIMPLIFY_TEXT_PROMPT_EN,
-    titleKey: 'promptSimplifyTextTitle',
-    descriptionKey: 'promptSimplifyTextDescription',
   },
   {
     id: 'vocabularyGlossary',
@@ -574,6 +681,7 @@ export function CustomPromptsPage() {
         creativityMode,
         material: customMaterial,
         taskPrompt: customTaskPrompt,
+        readyMadePromptId: selectedReadyPromptId,
       }
 
       console.log('[CustomPrompt][Generate] Sending request payload', requestPayload)
@@ -1001,7 +1109,12 @@ export function CustomPromptsPage() {
                   className="form-textarea"
                   rows={4}
                   value={customTaskPrompt}
-                  onChange={(e) => setCustomTaskPrompt(e.target.value)}
+                  onChange={(e) => {
+                    setCustomTaskPrompt(e.target.value)
+                    if (selectedReadyPromptId) {
+                      setSelectedReadyPromptId(null)
+                    }
+                  }}
                   placeholder={t('customTaskPromptPlaceholder')}
                 />
               </div>

@@ -91,7 +91,8 @@ public final class AdaptationDtos {
             String preferredLanguage,
             String creativityMode,
             @NotEmpty String material,
-            @NotEmpty String taskPrompt
+            @NotEmpty String taskPrompt,
+            String readyMadePromptId
     ) {
     }
 

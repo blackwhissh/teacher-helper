@@ -78,7 +78,38 @@ class CustomPromptAgentOrchestratorTest {
     }
 
     @Test
-    void deterministicOnlyFailureTriggersRegenerationInsteadOfRevision() {
+    void twoDeterministicFailuresThenRewriteCandidatePasses() {
+        ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient.Builder builder = mock(ChatClient.Builder.class);
+        when(builder.build()).thenReturn(chatClient);
+        when(chatClient.prompt().options(any()).system(anyString()).user(anyString()).call().content())
+                .thenReturn(
+                        // Two fresh generations with code fences (deterministic fail), then rewrite removes them.
+                        "```\nstub\n```\n\n1. Read the text with enough words.\n2. Highlight key words.\n3. Complete practice.",
+                        "```\nstub\n```\n\n1. Read again with enough words.\n2. Highlight again.\n3. Practice again.",
+                        "1. Read the text.\n2. Highlight key words.\n3. Complete practice.",
+                        "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
+                );
+
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
+        CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
+                sampleProfile(),
+                "EN",
+                "strict",
+                "Material",
+                "Task prompt",
+                "Full prompt context",
+                "System prompt",
+                "corr-deterministic-rewrite",
+                3
+        );
+
+        assertTrue(result.verificationReport().passed());
+        assertEquals(3, result.verificationReport().attempts());
+    }
+
+    @Test
+    void deterministicFailureThenRegenerateWithAppendixThenPasses() {
         ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.build()).thenReturn(chatClient);
