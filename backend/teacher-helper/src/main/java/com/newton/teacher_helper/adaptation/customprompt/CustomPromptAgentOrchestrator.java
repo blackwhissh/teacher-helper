@@ -79,7 +79,35 @@ public class CustomPromptAgentOrchestrator {
             String correlationId,
             int maxRetries
     ) {
-        // maxRetries=3 => up to 4 attempts (1 generate + 3 revise cycles).
+        return generateWithHardGate(
+                profile,
+                preferredLanguageNormalized,
+                creativityMode,
+                material,
+                taskPrompt,
+                userPrompt,
+                generationSystemPrompt,
+                correlationId,
+                maxRetries,
+                null
+        );
+    }
+
+    public HardGateResult generateWithHardGate(
+            StudentProfile profile,
+            String preferredLanguageNormalized,
+            String creativityMode,
+            String material,
+            String taskPrompt,
+            String userPrompt,
+            String generationSystemPrompt,
+            String correlationId,
+            int maxRetries,
+            String readyMadePromptId
+    ) {
+        // maxRetries=3 => up to 4 attempts. Attempt 1 is fresh generation; after repeated deterministic
+        // failures (same gate, e.g. POV) we switch to rewriteCandidate so the model edits PriorCandidate
+        // instead of re-generating from scratch (which often repeats the same mistake).
         int maxAttempts = maxRetries + 1;
 
         String candidate = null;
@@ -98,33 +126,49 @@ public class CustomPromptAgentOrchestrator {
         String generationSeed = userPrompt;
         boolean lastFailureDeterministicOnly = false;
 
-        VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(creativityMode);
+        VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(creativityMode, readyMadePromptId);
         for (int attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex++) {
             int attemptNumber = attemptIndex + 1;
             try {
                 Instant generationStart = Instant.now();
-                if (attemptIndex == 0 || lastFailureDeterministicOnly) {
+                // First attempt: always fresh. After one deterministic failure: one more fresh generation
+                // with appended constraints. From the second deterministic failure onward: revision pass
+                // on the last candidate (surgical fix) instead of discarding and regenerating.
+                boolean freshGeneration = attemptIndex == 0
+                        || (lastFailureDeterministicOnly && deterministicFailureCount < 2);
+                if (freshGeneration) {
                     String generationUserPrompt = generationSeed;
-                    if (lastFailureDeterministicOnly) {
+                    if (lastFailureDeterministicOnly && attemptIndex > 0) {
                         generationUserPrompt = generationSeed + "\n\nFix required before answering:\n"
                                 + "- Previous attempt failed deterministic constraints: " + joinIssues(deterministicIssues) + ".\n"
                                 + "- Output teacher-facing content only. No greetings, sign-offs, meta commentary, markdown code fences.\n";
                     }
                     candidate = generateCandidate(generationSystemPrompt, generationUserPrompt, generationOptions);
                 } else {
-                    String revisedPrompt = rewriteCandidate(
-                            generationSystemPrompt,
-                            candidate,
-                            preferredLanguageNormalized,
-                            material,
-                            taskPrompt,
-                            userPrompt,
-                            judgeIssues,
-                            missingDimensions,
-                            lastFeedback,
-                            generationOptions
-                    );
-                    candidate = revisedPrompt;
+                    if (candidate == null || candidate.isBlank()) {
+                        candidate = generateCandidate(generationSystemPrompt, generationSeed, generationOptions);
+                    } else {
+                        log.info(
+                                "customPrompt.rewriteCandidate correlationId={} attempt={} afterDeterministicFailures={} deterministicOnlyPrevious={}",
+                                safeString(correlationId),
+                                attemptNumber,
+                                deterministicFailureCount,
+                                lastFailureDeterministicOnly
+                        );
+                        String revisedPrompt = rewriteCandidate(
+                                generationSystemPrompt,
+                                candidate,
+                                preferredLanguageNormalized,
+                                material,
+                                taskPrompt,
+                                userPrompt,
+                                judgeIssues,
+                                missingDimensions,
+                                lastFeedback,
+                                generationOptions
+                        );
+                        candidate = revisedPrompt;
+                    }
                 }
                 log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
                         safeString(correlationId), attemptNumber, "generateOrRevise", elapsedMs(generationStart));
@@ -134,6 +178,9 @@ public class CustomPromptAgentOrchestrator {
                 deterministicTaggedIssues = CustomPromptDeterministicCompliance.issues(sanitizedCandidate, preferredLanguageNormalized);
                 deterministicTaggedIssues.addAll(
                         CustomPromptDeterministicCompliance.pointOfViewIssues(material, sanitizedCandidate, preferredLanguageNormalized)
+                );
+                deterministicTaggedIssues.addAll(
+                        CustomPromptDeterministicCompliance.chipSpecificIssues(candidate, sanitizedCandidate, readyMadePromptId)
                 );
                 deterministicIssues = CustomPromptDeterministicCompliance.toMessages(deterministicTaggedIssues);
                 if (!deterministicIssues.isEmpty()) {
@@ -146,9 +193,16 @@ public class CustomPromptAgentOrchestrator {
                             false,
                             uniqueCategories(deterministicTaggedIssues)
                     ));
-                    judgeIssues = List.of("Deterministic compliance failed");
-                    missingDimensions = deterministicIssues;
-                    lastFeedback = "Deterministic compliance failed; forbidden formatting or language constraint detected.";
+                    judgeIssues = new ArrayList<>(deterministicIssues);
+                    missingDimensions = new ArrayList<>(deterministicIssues);
+                    boolean povFailure = deterministicTaggedIssues.stream()
+                            .anyMatch(i -> i.category() == PromptFailureCategory.POV_MISMATCH);
+                    if (povFailure) {
+                        lastFeedback = "Deterministic compliance failed. CRITICAL: the output changed narrative person relative to the source. You MUST rewrite in the same grammatical person as the Teacher-provided material (first/second/third person). Do not reframe the passage as a direct address to the reader unless the source already uses 'you'. Specific issues: "
+                                + joinIssues(deterministicIssues);
+                    } else {
+                        lastFeedback = "Deterministic compliance failed; specific issues: " + joinIssues(deterministicIssues);
+                    }
                     lastFailureDeterministicOnly = true;
                     log.warn(
                             "customPrompt.deterministicFailure correlationId={} attempt={} preferredLanguage={} issues={}",
@@ -170,7 +224,8 @@ public class CustomPromptAgentOrchestrator {
                         material,
                         taskPrompt,
                         userPrompt,
-                        profile
+                        profile,
+                        readyMadePromptId
                 );
                 judgeResult = normalizeJudgeResult(judgeResult);
                 log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
@@ -378,7 +433,8 @@ public class CustomPromptAgentOrchestrator {
             String material,
             String taskPrompt,
             String fullUserPromptContext,
-            StudentProfile profile
+            StudentProfile profile,
+            String readyMadePromptId
     ) {
         boolean hasProfile = profile != null;
         String pCond = hasProfile ? safeString(profile.getPrimaryCondition()) : "(not provided)";
@@ -389,11 +445,8 @@ public class CustomPromptAgentOrchestrator {
         String pStyles = hasProfile ? safeString(profile.getLearningStyles()) : "(not provided)";
         String pAcc = hasProfile ? safeString(profile.getAccommodations()) : "(not provided)";
         String pNotes = hasProfile ? safeString(profile.getNotesForAi()) : "(not provided)";
-        String profileGateRule = hasProfile
-                ? ""
-                : """
-                - No student profile was provided: do not fail solely for missing personalized interests or diagnosis-specific tailoring; still require task fidelity, grounding, language, POV, and broadly sound inclusive scaffolding.
-                """;
+        String profileGateRule = buildProfileGateRule(hasProfile, readyMadePromptId);
+        String chipRubric = chipSpecificRubric(readyMadePromptId);
 
         String judgeSystem = """
                 You are an expert verifier for teacher-assistant outputs.
@@ -421,6 +474,7 @@ public class CustomPromptAgentOrchestrator {
                 - It must satisfy the adaptation quality rubric from the original prompt (fit to learner, scaffolding progression,
                   emotional safety, motivation/relevance, cultural/linguistic accessibility, and alignment with learning goals/assessment purpose).
                 - Candidate must directly start with the requested teacher-facing content and end immediately after it.
+                %s
 
                 TeacherProfile (key fields):
                 - Condition: %s
@@ -448,7 +502,7 @@ public class CustomPromptAgentOrchestrator {
                 1) Check adherence/completeness vs the taskPrompt requirements (extract required elements from taskPrompt).
                 2) Check grounding: flag content that appears generic or introduces claims not supported by the given material/profile/taskPrompt.
                 3) Check for forbidden formatting: code fences, greetings, sign-offs, meta wrappers.
-                4) Narrative POV: when the material addresses the same actor (e.g. the student narrator, the reader as "you", or a third-person subject), compare the candidate's person and voice for the same content; if it shifts person (I/we vs you vs he/she/they) without a clear task reason, flag it as a judgeIssue.
+                4) Narrative POV: compare person/voice for the adapted passage against the source. If the candidate shifts person (I/we vs you vs he/she/they) relative to the source without a clear task reason, flag it as a judgeIssue.
                 5) Language: verify the candidate matches OutputLanguageNormalized (no unjustified bilingual mixing unless the task asked for it).
                 6) Provide missingDimensions (rubric dimensions missing/weak) and judgeIssues (concrete issues).
 
@@ -462,6 +516,7 @@ public class CustomPromptAgentOrchestrator {
                 """.formatted(
                 safeString(preferredLanguageNormalized),
                 profileGateRule,
+                safeString(chipRubric),
                 pCond,
                 pProg,
                 pGrade,
@@ -657,24 +712,151 @@ public class CustomPromptAgentOrchestrator {
         return Duration.between(start, Instant.now()).toMillis();
     }
 
-    private static VertexAiGeminiChatOptions generationOptionsForMode(String creativityMode) {
+    private static VertexAiGeminiChatOptions generationOptionsForMode(String creativityMode, String readyMadePromptId) {
         String mode = safeString(creativityMode).toLowerCase(Locale.ROOT);
+        double temperature;
+        double topP;
         if ("creative".equals(mode)) {
-            return VertexAiGeminiChatOptions.builder()
-                    .temperature(0.6)
-                    .topP(0.95)
-                    .build();
+            temperature = 0.6;
+            topP = 0.95;
+        } else if ("balanced".equals(mode)) {
+            temperature = 0.35;
+            topP = 0.9;
+        } else {
+            temperature = 0.15;
+            topP = 0.8;
         }
-        if ("balanced".equals(mode)) {
-            return VertexAiGeminiChatOptions.builder()
-                    .temperature(0.35)
-                    .topP(0.9)
-                    .build();
+        // Format-sensitive chips clamp harder: we want consistent structure, not creative variation.
+        if (isStructureSensitiveChip(readyMadePromptId)) {
+            // Absolute override — lower than even "strict" mode's 0.15 baseline.
+            // This makes the model converge on a single structural approach across runs.
+            temperature = 0.08;
+            topP = 0.70;
+        } else if (isFormatHeavyChip(readyMadePromptId)) {
+            temperature = Math.min(temperature, 0.20);
+            topP = Math.min(topP, 0.82);
         }
         return VertexAiGeminiChatOptions.builder()
-                .temperature(0.15)
-                .topP(0.8)
+                .temperature(temperature)
+                .topP(topP)
                 .build();
+    }
+
+    /**
+     * Chips whose output format must be highly consistent across runs regardless of creativity mode.
+     * Temperature is clamped to an absolute low value (lower than "strict" mode baseline).
+     */
+    private static boolean isStructureSensitiveChip(String readyMadePromptId) {
+        if (readyMadePromptId == null) {
+            return false;
+        }
+        String id = readyMadePromptId.trim();
+        // dyslexiaAdaptation: must always produce prose paragraphs, never lists; two runs must look similar.
+        // vocabularyGlossary: must always produce a consistent table/row format.
+        // stepByStep: numbered steps + check markers must appear consistently.
+        return "dyslexiaAdaptation".equals(id)
+                || "vocabularyGlossary".equals(id)
+                || "stepByStep".equals(id);
+    }
+
+    private static boolean isFormatHeavyChip(String readyMadePromptId) {
+        if (readyMadePromptId == null) {
+            return false;
+        }
+        String id = readyMadePromptId.trim();
+        return "guidedQuestions".equals(id)
+                || "alternativeAssessment".equals(id);
+    }
+
+    private static String buildProfileGateRule(boolean hasProfile, String readyMadePromptId) {
+        if (!hasProfile) {
+            return """
+                    - No student profile was provided: do not fail solely for missing personalized interests or diagnosis-specific tailoring; still require task fidelity, grounding, language, POV, and broadly sound inclusive scaffolding.
+                    """;
+        }
+        if ("dyslexiaAdaptation".equals(safeString(readyMadePromptId).trim())) {
+            return """
+                    - Student profile is present: the adapted MAIN TEXT must reflect the learner in ways that affect READING LOAD — vocabulary level, sentence length, chunking, pacing, and emphasis (e.g. bolding) aligned to condition, strengths, and learning styles where the teacher task allows.
+                    - Do NOT fail solely because the output does not add unrelated lesson elements (e.g. game metaphors, coding/UI analogies, interactive choice menus, explicit praise lines, or multisensory activities) unless TeacherTaskPrompt explicitly requires them. NotesForAI suggestions are optional enrichments for this chip, not hard requirements.
+                    """;
+        }
+        return """
+                - HIGHEST PRIORITY: because a student profile is provided, the candidate MUST visibly tailor vocabulary, examples, scaffolding, and format to that profile (condition, strengths, interests, learning styles). If the output reads as generic advice that ignores the profile, fail with a judgeIssue referencing the specific profile field that was ignored.
+                """;
+    }
+
+    private static String chipSpecificRubric(String readyMadePromptId) {
+        if (readyMadePromptId == null || readyMadePromptId.isBlank()) {
+            return "";
+        }
+        switch (readyMadePromptId.trim()) {
+            case "dyslexiaAdaptation":
+                return """
+                        Chip-specific rubric (dyslexiaAdaptation):
+                        - Expected shape: ONLY the adapted passage as continuous short paragraphs. Do NOT fail for missing a preamble, title, introduction, or section/chapter headings. Conversely, flag as task drift if the candidate adds a separate introduction about the author/genre, markdown headings (# / ## / ###), or invented chapter labels (e.g. "თავი 1", "Chapter 1") when TeacherTaskPrompt requires plain adapted prose only.
+                        - Flag if the candidate still produces a vocabulary glossary or word-definitions list; that belongs to a separate chip.
+                        - Flag if sentences are long and complex instead of short and scannable, or if paragraphs are dense blocks instead of chunked passages.
+                        - Flag if content is narrowly framed for dyslexia only (the audience must also cover ADHD, working-memory, processing-speed, and general reading-support profiles, personalized to this student's profile if provided).
+                        """;
+            case "vocabularyGlossary":
+                return """
+                        Chip-specific rubric (vocabularyGlossary):
+                        - Flag if tier 2 academic/high-utility words are not prioritized over tier 1 basic words; glossary must focus on the words that actually block comprehension.
+                        - Flag if any entry is missing a student-friendly definition or a concrete example sentence grounded in the provided material or the student's interests.
+                        - Flag if the glossary is not rendered as a clean, consistent list/table format.
+                        """;
+            case "guidedQuestions":
+                return """
+                        Chip-specific rubric (guidedQuestions):
+                        - Flag if the questions do not layer across Bloom's taxonomy (remember/understand -> apply/analyze -> evaluate/create); a flat, single-level set must fail.
+                        - Flag if the questions do not connect to the provided material or drift into generic prompts.
+                        - Flag if wording is not adjusted to the student's reading level when a profile is provided.
+                        """;
+            case "alternativeAssessment":
+                return """
+                        Chip-specific rubric (alternativeAssessment):
+                        - Flag if the assessment does not clearly measure the same learning goal as the original material/task.
+                        - Flag if no alternative modality is offered (e.g., oral, visual, performance, portfolio) suited to the student's profile.
+                        - Flag if success criteria / a simple rubric are missing.
+                        """;
+            case "stepByStep":
+                return """
+                        Chip-specific rubric (stepByStep):
+                        - Flag if steps are not short, numbered, and single-action; compound steps must fail.
+                        - Flag if checkpoints / "check your understanding" prompts are missing between clusters of steps.
+                        - Flag if the sequence skips a prerequisite action a struggling learner would need.
+                        """;
+            case "graphicOrganizers":
+                return """
+                        Chip-specific rubric (graphicOrganizers):
+                        - Flag if only prose is returned; the output must describe a concrete organizer layout (table, T-chart, concept map, timeline, etc.) the teacher can reproduce.
+                        - Flag if the organizer's structure is not matched to the cognitive task in the material (cause/effect, sequence, compare/contrast, main idea+details, etc.).
+                        - Flag if fields/cells are not labeled clearly for student use.
+                        """;
+            case "readingGuide":
+                return """
+                        Chip-specific rubric (readingGuide):
+                        - Flag if the guide does not include pre-reading, during-reading, and post-reading supports.
+                        - Flag if it does not direct attention to specific passages, headings, or sections of the provided material.
+                        - Flag if it does not include at least one comprehension check or think-aloud cue.
+                        """;
+            case "multisensoryActivities":
+                return """
+                        Chip-specific rubric (multisensoryActivities):
+                        - Flag if fewer than two distinct sensory channels (visual, auditory, kinesthetic/tactile) are engaged.
+                        - Flag if activities are not tied to the learning goal implied by the material.
+                        - Flag if activities ignore the student's learning styles/interests when a profile is provided.
+                        """;
+            case "parentNote":
+                return """
+                        Chip-specific rubric (parentNote):
+                        - Flag if the note does not lead with the student's strengths or progress before discussing challenges.
+                        - Flag if the tone is not warm, respectful, and parent-facing (no teacher jargon, no deficit-first framing).
+                        - Flag if it does not include a concrete, doable home-support suggestion.
+                        """;
+            default:
+                return "";
+        }
     }
 
     /**

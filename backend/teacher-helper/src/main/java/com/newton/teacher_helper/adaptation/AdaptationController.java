@@ -83,7 +83,8 @@ public class AdaptationController {
                 request.preferredLanguage(),
                 request.creativityMode(),
                 request.material(),
-                request.taskPrompt()
+                request.taskPrompt(),
+                request.readyMadePromptId()
         );
 
         return ResponseEntity.ok(body);

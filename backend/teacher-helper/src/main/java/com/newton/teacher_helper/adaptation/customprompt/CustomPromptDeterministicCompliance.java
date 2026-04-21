@@ -118,10 +118,341 @@ public final class CustomPromptDeterministicCompliance {
         return out;
     }
 
+    /**
+     * Per-chip structural validators. Runs only when {@code readyMadePromptId} maps to a known chip.
+     *
+     * @param rawCandidate      the model output BEFORE asterisk stripping (needed for bold counts).
+     * @param sanitizedCandidate the sanitized/stripped candidate used for other checks.
+     * @param readyMadePromptId the chip id, nullable.
+     */
+    public static List<PromptComplianceIssue> chipSpecificIssues(String rawCandidate,
+                                                                 String sanitizedCandidate,
+                                                                 String readyMadePromptId) {
+        List<PromptComplianceIssue> out = new ArrayList<>();
+        if (readyMadePromptId == null || readyMadePromptId.isBlank()) {
+            return out;
+        }
+        String id = readyMadePromptId.trim();
+        String raw = safeString(rawCandidate);
+        String sanitized = safeString(sanitizedCandidate);
+        switch (id) {
+            case "dyslexiaAdaptation" -> checkDyslexiaAdaptation(raw, sanitized, out);
+            case "vocabularyGlossary" -> checkVocabularyGlossary(sanitized, out);
+            case "stepByStep" -> checkStepByStep(sanitized, out);
+            case "alternativeAssessment" -> checkAlternativeAssessment(sanitized, out);
+            case "readingGuide" -> checkReadingGuide(sanitized, out);
+            case "guidedQuestions" -> checkGuidedQuestions(sanitized, out);
+            default -> {
+            }
+        }
+        return out;
+    }
+
+    private static void checkDyslexiaAdaptation(String raw, String sanitized, List<PromptComplianceIssue> out) {
+        int boldRuns = countBoldRuns(raw);
+        if (boldRuns < 3) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation: expected at least 3 bold segments (**...**); found " + boldRuns + "."
+            ));
+        }
+        // Reject a leading glossary-style block (a run of "Term | Definition" rows before prose).
+        String first = firstNonEmptyLine(sanitized);
+        if (first != null && looksLikeGlossaryRow(first)) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation: output begins with a glossary-style row; glossary belongs to the vocabulary chip."
+            ));
+        }
+        // Reject output that converted narrative prose into a numbered list.
+        // Guard: only flag when a large fraction of non-empty lines are numbered list items.
+        if (isProseConvertedToList(sanitized)) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation: output converted narrative prose into a numbered list. "
+                            + "Accessible adaptation must preserve the narrative's prose paragraph structure. "
+                            + "Numbered lists are only valid when the source itself is a list or a sequence of steps."
+            ));
+        }
+        dyslexiaNoInventedHeadings(sanitized, out);
+    }
+
+    /**
+     * Dyslexia chip: continuous prose only — no markdown headings or LLM-style chapter labels.
+     */
+    private static void dyslexiaNoInventedHeadings(String sanitized, List<PromptComplianceIssue> out) {
+        if (sanitized == null || sanitized.isBlank()) {
+            return;
+        }
+        for (String line : sanitized.split("\\R", -1)) {
+            String t = line.stripLeading();
+            if (t.startsWith("#")) {
+                out.add(PromptComplianceIssue.of(
+                        PromptFailureCategory.TASK_FIDELITY,
+                        "dyslexiaAdaptation: do not use markdown headings (#); output must be continuous prose paragraphs only."
+                ));
+                return;
+            }
+            // Common LLM-added chapter scaffolding (Georgian / English) at line start.
+            if (t.matches("(?iu)^თავი\\s*\\d+\\b.*") || t.matches("(?i)^(chapter|part)\\s+\\d+\\b.*")) {
+                out.add(PromptComplianceIssue.of(
+                        PromptFailureCategory.TASK_FIDELITY,
+                        "dyslexiaAdaptation: do not add chapter/section labels (e.g. თავი 1, Chapter 1); use continuous prose unless the source already used such labels."
+                ));
+                return;
+            }
+        }
+    }
+
+    /**
+     * Returns true when ≥ 50% of non-empty, non-heading, non-heading lines in the output are numbered list items.
+     * Section headings (lines starting with #) and blank lines are excluded from the denominator.
+     */
+    static boolean isProseConvertedToList(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        int total = 0;
+        int numbered = 0;
+        for (String line : text.split("\\R", -1)) {
+            String t = line.strip();
+            if (t.isEmpty() || t.startsWith("#")) {
+                continue;
+            }
+            total++;
+            if (t.matches("^\\d{1,2}[\\.)]\\s+.*")) {
+                numbered++;
+            }
+        }
+        // Require at least 5 relevant lines to avoid false positives on very short texts.
+        return total >= 5 && (double) numbered / total >= 0.50;
+    }
+
+    private static void checkVocabularyGlossary(String sanitized, List<PromptComplianceIssue> out) {
+        List<String> rows = glossaryRowLines(sanitized);
+        if (rows.size() < 1 || rows.size() > 15) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "vocabularyGlossary: expected 1–15 glossary rows (Term | Definition | Example); found " + rows.size() + "."
+            ));
+        }
+        // Flag very long paragraph-shaped content (a cheap guard against prose narrative instead of rows).
+        if (hasLongParagraph(sanitized, 320)) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "vocabularyGlossary: output contains a long prose paragraph; expected tabular rows only."
+            ));
+        }
+    }
+
+    private static void checkStepByStep(String sanitized, List<PromptComplianceIssue> out) {
+        int numbered = countNumberedLines(sanitized);
+        if (numbered < 8 || numbered > 12) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "stepByStep: expected 8–12 numbered steps; found " + numbered + "."
+            ));
+        }
+        int checks = countCheckMarkers(sanitized);
+        if (checks < 2 || checks > 3) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "stepByStep: expected 2–3 '✓ Check:' markers; found " + checks + "."
+            ));
+        }
+    }
+
+    private static void checkAlternativeAssessment(String sanitized, List<PromptComplianceIssue> out) {
+        String[] markers = {"[WHAT IS MEASURED]", "[ITEMS]", "[ACCESS NOTES]", "[SUCCESS CRITERIA]"};
+        checkLabelledMarkersInOrder(sanitized, markers, "alternativeAssessment", out);
+    }
+
+    private static void checkReadingGuide(String sanitized, List<PromptComplianceIssue> out) {
+        // Accept either bracketed labels (preferred) or bold-heading labels.
+        String[] markers = {"[BEFORE READING]", "[DURING READING]", "[AFTER READING]", "[METACOGNITIVE CHECK]"};
+        if (containsAny(sanitized, markers)) {
+            checkLabelledMarkersInOrder(sanitized, markers, "readingGuide", out);
+            return;
+        }
+        String[] fallback = {"before reading", "during reading", "after reading", "metacognitive"};
+        String lower = sanitized.toLowerCase(Locale.ROOT);
+        for (String needle : fallback) {
+            if (!lower.contains(needle)) {
+                out.add(PromptComplianceIssue.of(
+                        PromptFailureCategory.TASK_FIDELITY,
+                        "readingGuide: missing required section containing '" + needle + "'."
+                ));
+            }
+        }
+    }
+
+    private static void checkGuidedQuestions(String sanitized, List<PromptComplianceIssue> out) {
+        int numbered = countNumberedLines(sanitized);
+        if (numbered < 8 || numbered > 10) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "guidedQuestions: expected 8–10 numbered items; found " + numbered + "."
+            ));
+        }
+        int withFormatLabel = countNumberedLinesWithFormatLabel(sanitized);
+        if (numbered > 0 && withFormatLabel < numbered) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "guidedQuestions: every numbered item must include a format label in parentheses (e.g. '(circle one)'). "
+                            + withFormatLabel + "/" + numbered + " items include one."
+            ));
+        }
+    }
+
+    private static int countBoldRuns(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\*\\*[^*\\n]{1,80}\\*\\*").matcher(text);
+        int c = 0;
+        while (m.find()) {
+            c++;
+        }
+        return c;
+    }
+
+    private static boolean looksLikeGlossaryRow(String line) {
+        if (line == null) {
+            return false;
+        }
+        String t = line.trim();
+        int pipes = 0;
+        for (int i = 0; i < t.length(); i++) {
+            if (t.charAt(i) == '|') {
+                pipes++;
+            }
+        }
+        return pipes >= 2;
+    }
+
+    private static List<String> glossaryRowLines(String text) {
+        List<String> rows = new ArrayList<>();
+        if (text == null) {
+            return rows;
+        }
+        for (String line : text.split("\\R", -1)) {
+            String t = line.strip();
+            if (t.isEmpty()) {
+                continue;
+            }
+            if (t.startsWith("|") && t.endsWith("|") && t.chars().filter(c -> c == '|').count() >= 3) {
+                // Markdown table row like | Term | Def | Example |
+                if (t.matches("\\|\\s*-{2,}.*")) {
+                    continue; // separator row
+                }
+                rows.add(t);
+            } else if (t.chars().filter(c -> c == '|').count() >= 2) {
+                rows.add(t);
+            }
+        }
+        return rows;
+    }
+
+    private static boolean hasLongParagraph(String text, int minLength) {
+        if (text == null) {
+            return false;
+        }
+        for (String line : text.split("\\R", -1)) {
+            if (line.strip().length() >= minLength) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int countNumberedLines(String text) {
+        if (text == null) {
+            return 0;
+        }
+        int c = 0;
+        for (String line : text.split("\\R", -1)) {
+            if (line.stripLeading().matches("^\\d{1,2}[\\.)]\\s+.*")) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    private static int countNumberedLinesWithFormatLabel(String text) {
+        if (text == null) {
+            return 0;
+        }
+        int c = 0;
+        java.util.regex.Pattern numbered = java.util.regex.Pattern.compile("^\\s*\\d{1,2}[\\.)]\\s+.*");
+        java.util.regex.Pattern paren = java.util.regex.Pattern.compile("\\(([^)]{1,40})\\)");
+        for (String line : text.split("\\R", -1)) {
+            if (!numbered.matcher(line).matches()) {
+                continue;
+            }
+            if (paren.matcher(line).find()) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    private static int countCheckMarkers(String text) {
+        if (text == null) {
+            return 0;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\\u2713\\s*[Cc]heck\\s*:")
+                .matcher(text);
+        int c = 0;
+        while (m.find()) {
+            c++;
+        }
+        return c;
+    }
+
+    private static boolean containsAny(String text, String[] needles) {
+        if (text == null) {
+            return false;
+        }
+        for (String n : needles) {
+            if (text.contains(n)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkLabelledMarkersInOrder(String sanitized,
+                                                    String[] markers,
+                                                    String chipLabel,
+                                                    List<PromptComplianceIssue> out) {
+        int lastIdx = -1;
+        for (String marker : markers) {
+            int idx = sanitized.indexOf(marker);
+            if (idx < 0) {
+                out.add(PromptComplianceIssue.of(
+                        PromptFailureCategory.TASK_FIDELITY,
+                        chipLabel + ": missing required marker " + marker + "."
+                ));
+                continue;
+            }
+            if (idx < lastIdx) {
+                out.add(PromptComplianceIssue.of(
+                        PromptFailureCategory.TASK_FIDELITY,
+                        chipLabel + ": marker " + marker + " appears before a previous required marker; sections must be in order."
+                ));
+            }
+            lastIdx = idx;
+        }
+    }
+
     public static List<PromptComplianceIssue> pointOfViewIssues(String material, String candidate, String preferredLanguageNormalized) {
         List<PromptComplianceIssue> out = new ArrayList<>();
         String source = safeString(material);
-        String generated = safeString(candidate);
+        // Strip the introductory paragraph(s) before the first section heading (###) so that a
+        // neutral "This is Akaki's memoir…" introduction does not pollute the person count for
+        // the main adapted narrative text.
+        String generated = stripIntroductionBeforeFirstHeading(safeString(candidate));
         if (source.isBlank() || generated.isBlank()) {
             return out;
         }
@@ -138,6 +469,34 @@ public final class CustomPromptDeterministicCompliance {
             ));
         }
         return out;
+    }
+
+    /**
+     * If the candidate contains markdown section headings (lines starting with "###" or "##"),
+     * drop everything before the first heading so that a neutral introduction block does not
+     * skew the dominant-person calculation for the narrative main text.
+     * If no heading is present, return the original text unchanged.
+     */
+    static String stripIntroductionBeforeFirstHeading(String text) {
+        if (text == null) {
+            return "";
+        }
+        String[] lines = text.split("\\R", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String t = lines[i].stripLeading();
+            if (t.startsWith("##")) {
+                // Rejoin from this heading onwards.
+                StringBuilder sb = new StringBuilder();
+                for (int j = i; j < lines.length; j++) {
+                    if (j > i) {
+                        sb.append('\n');
+                    }
+                    sb.append(lines[j]);
+                }
+                return sb.toString();
+            }
+        }
+        return text;
     }
 
     public static List<String> toMessages(List<PromptComplianceIssue> issues) {

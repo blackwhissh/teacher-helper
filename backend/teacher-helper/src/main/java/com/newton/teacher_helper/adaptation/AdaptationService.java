@@ -137,6 +137,15 @@ public class AdaptationService {
                                                 String creativityMode,
                                                 String material,
                                                 String taskPrompt) {
+        return runCustomPrompt(profile, preferredLanguage, creativityMode, material, taskPrompt, null);
+    }
+
+    public CustomPromptResponse runCustomPrompt(StudentProfile profile,
+                                                String preferredLanguage,
+                                                String creativityMode,
+                                                String material,
+                                                String taskPrompt,
+                                                String readyMadePromptId) {
         Instant start = Instant.now();
         String correlationId = UUID.randomUUID().toString();
         boolean hasProfile = profile != null;
@@ -239,6 +248,7 @@ public class AdaptationService {
                 %s
 
                 CRITICAL QUALITY RULES:
+                - HIGHEST PRIORITY: When a student profile is present, every section, sentence, example, and format choice must be tailored to that specific learner. Treat the student profile as a hard constraint, not a suggestion.
                 - Follow the Teacher request to the AI exactly in scope: include every requested section, format, bullet count, and constraint.
                 - Ground the adaptation in the Teacher-provided material. Do not invent facts, page numbers, quotes, or curriculum details not present in the material unless the task explicitly asks for generic examples.
                 - If the task and material conflict, treat the material as the source of truth and only add clearly-labelled assumptions when unavoidable.
@@ -289,6 +299,7 @@ public class AdaptationService {
                 Follow the teacher's task literally: same sections, deliverables, and scope—no omissions, no unrequested extras.
                 Ground content in the provided material when the task depends on it; do not fabricate specifics.
                 Focus on practical, student-centred adaptations.
+                NARRATIVE VOICE: When the task is to adapt or rewrite an existing text, preserve the grammatical person of the SOURCE. If the source is first-person (Georgian "მე" / first-person verbs), the adapted text must stay first-person; do NOT switch the narrative to second-person ("you"/"შენ") or to external third-person about the narrator unless the source does. Output only the adapted passage: no preamble, no separate introduction, no markdown headings (#), and no invented chapter/section titles unless the teacher task explicitly requires them.
                 Do not include greetings, sign-offs, disclaimers, or chatty wrappers.
                 Start immediately with the requested teacher-facing content.
                 End immediately after the requested content.
@@ -304,7 +315,8 @@ public class AdaptationService {
                     prompt,
                     generationSystemPrompt,
                     correlationId,
-                    customPromptMaxRetries
+                    customPromptMaxRetries,
+                    readyMadePromptId
             );
 
             if (gateResult.verificationReport().passed()) {

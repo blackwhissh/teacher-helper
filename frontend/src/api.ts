@@ -232,6 +232,7 @@ export interface CustomPromptRequest {
   creativityMode?: 'strict' | 'balanced' | 'creative'
   material: string
   taskPrompt: string
+  readyMadePromptId?: string | null
 }
 
 export interface AdaptedActivity {
