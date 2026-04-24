@@ -153,6 +153,73 @@ public final class AdaptationDtos {
     ) {
     }
 
+    public record PromptFeedbackApprovalRate(
+            String promptVersion,
+            long totalFeedback,
+            long goodCount,
+            double approvalRatePercent
+    ) {
+    }
+
+    public record PromptFeedbackNegativeByLanguage(
+            String preferredLanguage,
+            long negativeFeedback
+    ) {
+    }
+
+    public record PromptFeedbackNegativeByReasonTag(
+            PromptFeedbackReasonTag reasonTag,
+            long negativeFeedback
+    ) {
+    }
+
+    public record PromptFeedbackAnalyticsResponse(
+            List<PromptFeedbackApprovalRate> approvalRateByPromptVersion,
+            List<PromptFeedbackNegativeByLanguage> negativeFeedbackByLanguage,
+            List<PromptFeedbackNegativeByReasonTag> topNegativeReasonTags
+    ) {
+    }
+
+    public record PromptFeedbackListItem(
+            String feedbackId,
+            String correlationId,
+            Long studentProfileId,
+            String preferredLanguage,
+            String creativityMode,
+            String promptVersion,
+            PromptFeedbackVerdict verdict,
+            List<PromptFeedbackReasonTag> reasonTags,
+            String comment,
+            Instant createdAt
+    ) {
+    }
+
+    public record PromptFeedbackPageResponse(
+            List<PromptFeedbackListItem> items,
+            int page,
+            int size,
+            int totalPages,
+            long totalItems
+    ) {
+    }
+
+    public record PromptFeedbackDetailResponse(
+            String feedbackId,
+            String correlationId,
+            Long studentProfileId,
+            String preferredLanguage,
+            String creativityMode,
+            String promptVersion,
+            PromptFeedbackVerdict verdict,
+            List<PromptFeedbackReasonTag> reasonTags,
+            String comment,
+            String taskPrompt,
+            String generatedContent,
+            String verificationSnapshotJson,
+            Instant createdAt
+    ) {
+    }
+
     public record AdaptInternalUnitRequest(
             @NotNull Long unitPlanId,
             @NotEmpty List<Long> studentProfileIds,

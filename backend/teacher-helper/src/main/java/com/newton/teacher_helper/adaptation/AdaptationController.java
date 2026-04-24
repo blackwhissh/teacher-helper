@@ -6,6 +6,9 @@ import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedUnitPlanRespon
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptPdfRequest;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptFeedbackRequest;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptFeedbackResponse;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.PromptFeedbackDetailResponse;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.PromptFeedbackAnalyticsResponse;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.PromptFeedbackPageResponse;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptRequest;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
 import com.newton.teacher_helper.student.StudentProfile;
@@ -26,6 +29,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -86,6 +90,7 @@ public class AdaptationController {
                 request.taskPrompt(),
                 request.readyMadePromptId()
         );
+        customPromptFeedbackService.recordPromptRun(currentUser.getId(), request, body);
 
         return ResponseEntity.ok(body);
     }
@@ -151,6 +156,46 @@ public class AdaptationController {
             return ResponseEntity.ok(customPromptFeedbackService.save(currentUser.getId(), request));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(new CustomPromptFeedbackResponse(null, false, ex.getMessage()));
+        }
+    }
+
+    @GetMapping("/custom/feedback/analytics")
+    public ResponseEntity<PromptFeedbackAnalyticsResponse> getCustomPromptFeedbackAnalytics(
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(customPromptFeedbackService.getAnalytics());
+    }
+
+    @GetMapping("/custom/feedback")
+    public ResponseEntity<PromptFeedbackPageResponse> getCustomPromptFeedback(
+            @AuthenticationPrincipal UserDetails principal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(customPromptFeedbackService.getFeedbackPage(currentUser.getId(), page, size));
+    }
+
+    @GetMapping("/custom/feedback/{feedbackId}")
+    public ResponseEntity<PromptFeedbackDetailResponse> getCustomPromptFeedbackDetail(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable String feedbackId
+    ) {
+        User currentUser = getCurrentUser(principal);
+        if (currentUser == null) {
+            return ResponseEntity.status(401).build();
+        }
+        try {
+            return ResponseEntity.ok(customPromptFeedbackService.getFeedbackDetail(currentUser.getId(), feedbackId));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.notFound().build();
         }
     }
 

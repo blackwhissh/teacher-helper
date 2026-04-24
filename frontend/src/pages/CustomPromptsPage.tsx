@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   downloadCustomPromptPdf,
   listStudentProfiles,
+  type PromptFeedbackVerdict,
   runCustomPrompt,
   submitCustomPromptFeedback,
   type CustomPromptVerificationReport,
@@ -14,6 +15,17 @@ import '../components/Layout.css'
 type ScreenshotQueueItem = {
   id: string
   file: File
+}
+
+type FeedbackContextSnapshot = {
+  correlationId: string
+  studentProfileId: number | null
+  preferredLanguage: string
+  creativityMode: 'strict' | 'balanced' | 'creative'
+  promptVersion: string
+  promptHash: string
+  outputHash: string
+  verificationSnapshot: CustomPromptVerificationReport | null
 }
 
 function newScreenshotItemId(): string {
@@ -398,11 +410,13 @@ export function CustomPromptsPage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [customError, setCustomError] = useState<string | null>(null)
   const [customVerificationReport, setCustomVerificationReport] = useState<CustomPromptVerificationReport | null>(null)
-  const [customCorrelationId, setCustomCorrelationId] = useState<string | null>(null)
-  const [customPromptVersion, setCustomPromptVersion] = useState<string>('strict-v2')
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
+  const [feedbackVerdict, setFeedbackVerdict] = useState<PromptFeedbackVerdict | null>(null)
   const [negativeReasonTags, setNegativeReasonTags] = useState<PromptFeedbackReasonTag[]>([])
+  const [feedbackComment, setFeedbackComment] = useState('')
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false)
+  const [feedbackContextSnapshot, setFeedbackContextSnapshot] = useState<FeedbackContextSnapshot | null>(null)
   const [selectedReadyPromptId, setSelectedReadyPromptId] = useState<string | null>(null)
 
   const [screenshotFiles, setScreenshotFiles] = useState<ScreenshotQueueItem[]>([])
@@ -666,9 +680,12 @@ export function CustomPromptsPage() {
     }
     setCustomError(null)
     setCustomVerificationReport(null)
-    setCustomCorrelationId(null)
     setFeedbackMessage(null)
+    setFeedbackVerdict(null)
     setNegativeReasonTags([])
+    setFeedbackComment('')
+    setFeedbackSubmitted(false)
+    setFeedbackContextSnapshot(null)
     setCustomSubmitting(true)
     try {
       const studentProfileIdForApi =
@@ -697,8 +714,27 @@ export function CustomPromptsPage() {
       }
       setCustomVerificationReport(result.verificationReport ?? null)
       setCustomResult(result.generatedContent ?? '')
-      setCustomCorrelationId(result.correlationId ?? null)
-      setCustomPromptVersion(result.promptVersion ?? 'strict-v2')
+      const resolvedPromptVersion = result.promptVersion ?? 'strict-v2'
+      const generatedContent = (result.generatedContent ?? '').trim()
+      const correlationId = result.correlationId?.trim() ?? ''
+      if (generatedContent && correlationId) {
+        const [promptHash, outputHash] = await Promise.all([
+          makeSha256LikeHash(customTaskPrompt),
+          makeSha256LikeHash(result.generatedContent ?? ''),
+        ])
+        setFeedbackContextSnapshot({
+          correlationId,
+          studentProfileId: studentProfileIdForApi,
+          preferredLanguage,
+          creativityMode,
+          promptVersion: resolvedPromptVersion,
+          promptHash,
+          outputHash,
+          verificationSnapshot: result.verificationReport ?? null,
+        })
+      } else {
+        setFeedbackContextSnapshot(null)
+      }
     } catch (err) {
       console.error('[CustomPrompt][Generate] Request failed', err)
       setCustomError(t('couldNotGenerate'))
@@ -727,35 +763,45 @@ export function CustomPromptsPage() {
     return `sha256:${btoa(input).slice(0, 24)}`
   }
 
-  const sendFeedback = async (verdict: 'GOOD' | 'NEEDS_IMPROVEMENT') => {
-    if (!customResult?.trim()) {
+  const sendFeedback = async () => {
+    if (!customResult?.trim() || !feedbackVerdict) {
       return
     }
-    if (verdict === 'NEEDS_IMPROVEMENT' && negativeReasonTags.length === 0) {
-      setFeedbackMessage('Please select at least one reason for negative feedback.')
+    if (!feedbackContextSnapshot) {
+      setFeedbackMessage(t('feedbackMissingContext'))
+      return
+    }
+    if (feedbackSubmitted) {
+      setFeedbackMessage(t('feedbackAlreadySubmitted'))
+      return
+    }
+    if (feedbackVerdict === 'NEEDS_IMPROVEMENT' && negativeReasonTags.length === 0) {
+      setFeedbackMessage(t('feedbackNegativeReasonRequired'))
       return
     }
     setFeedbackSubmitting(true)
+    setFeedbackMessage(null)
     try {
-      const promptHash = await makeSha256LikeHash(customTaskPrompt)
-      const outputHash = await makeSha256LikeHash(customResult)
       const response = await submitCustomPromptFeedback({
-        correlationId: customCorrelationId || crypto.randomUUID(),
-        studentProfileId: customStudentId,
-        preferredLanguage,
-        creativityMode,
-        promptVersion: customPromptVersion || 'strict-v2',
-        promptHash,
-        outputHash,
-        verdict,
-        reasonTags: verdict === 'GOOD' ? [] : negativeReasonTags,
-        verificationSnapshot: customVerificationReport,
-        createdAt: new Date().toISOString(),
+        correlationId: feedbackContextSnapshot.correlationId,
+        studentProfileId: feedbackContextSnapshot.studentProfileId,
+        preferredLanguage: feedbackContextSnapshot.preferredLanguage,
+        creativityMode: feedbackContextSnapshot.creativityMode,
+        promptVersion: feedbackContextSnapshot.promptVersion,
+        promptHash: feedbackContextSnapshot.promptHash,
+        outputHash: feedbackContextSnapshot.outputHash,
+        verdict: feedbackVerdict,
+        reasonTags: feedbackVerdict === 'GOOD' ? [] : negativeReasonTags,
+        comment: feedbackComment.trim() ? feedbackComment.trim() : null,
+        verificationSnapshot: feedbackContextSnapshot.verificationSnapshot,
       })
       setFeedbackMessage(response.message)
+      if (response.accepted) {
+        setFeedbackSubmitted(true)
+      }
     } catch (err) {
       console.error(err)
-      setFeedbackMessage('Could not submit feedback.')
+      setFeedbackMessage(t('feedbackSubmitFailed'))
     } finally {
       setFeedbackSubmitting(false)
     }
@@ -1162,7 +1208,7 @@ export function CustomPromptsPage() {
             {customVerificationReport && (
               <div className="form-field" style={{ gridColumn: '1 / -1' }}>
                 <details>
-                  <summary>Verification report</summary>
+                  <summary>{t('customVerificationReport')}</summary>
                   <div
                     style={{
                       border: '1px solid #e5e7eb',
@@ -1207,42 +1253,73 @@ export function CustomPromptsPage() {
                     <button
                       type="button"
                       className="secondary-button"
-                      onClick={() => void sendFeedback('GOOD')}
-                      disabled={feedbackSubmitting}
+                      onClick={() => setFeedbackVerdict('GOOD')}
+                      disabled={feedbackSubmitting || feedbackSubmitted}
+                      aria-pressed={feedbackVerdict === 'GOOD'}
+                      style={{ borderWidth: feedbackVerdict === 'GOOD' ? 2 : 1 }}
                     >
-                      Good
+                      {t('feedbackGood')}
                     </button>
                     <button
                       type="button"
                       className="secondary-button"
-                      onClick={() => void sendFeedback('NEEDS_IMPROVEMENT')}
-                      disabled={feedbackSubmitting}
+                      onClick={() => setFeedbackVerdict('NEEDS_IMPROVEMENT')}
+                      disabled={feedbackSubmitting || feedbackSubmitted}
+                      aria-pressed={feedbackVerdict === 'NEEDS_IMPROVEMENT'}
+                      style={{ borderWidth: feedbackVerdict === 'NEEDS_IMPROVEMENT' ? 2 : 1 }}
                     >
-                      Needs improvement
+                      {t('feedbackNeedsImprovement')}
                     </button>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-                    {[
-                      ['TOO_GENERIC', 'Too generic'],
-                      ['WRONG_LANGUAGE', 'Wrong language'],
-                      ['MISSED_TASK', 'Missed task'],
-                      ['FORMATTING', 'Formatting'],
-                      ['OTHER', 'Other'],
-                    ].map(([key, label]) => {
-                      const typedKey = key as PromptFeedbackReasonTag
-                      const selected = negativeReasonTags.includes(typedKey)
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className="secondary-button"
-                          onClick={() => toggleReasonTag(typedKey)}
-                          style={{ opacity: selected ? 1 : 0.7, borderWidth: selected ? 2 : 1 }}
-                        >
-                          {label}
-                        </button>
-                      )
-                    })}
+                  {feedbackVerdict === 'NEEDS_IMPROVEMENT' && (
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                      {[
+                        ['TOO_GENERIC', t('feedbackReasonTooGeneric')],
+                        ['WRONG_LANGUAGE', t('feedbackReasonWrongLanguage')],
+                        ['MISSED_TASK', t('feedbackReasonMissedTask')],
+                        ['FORMATTING', t('feedbackReasonFormatting')],
+                        ['OTHER', t('feedbackReasonOther')],
+                      ].map(([key, label]) => {
+                        const typedKey = key as PromptFeedbackReasonTag
+                        const selected = negativeReasonTags.includes(typedKey)
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className="secondary-button"
+                            onClick={() => toggleReasonTag(typedKey)}
+                            disabled={feedbackSubmitting || feedbackSubmitted}
+                            style={{ opacity: selected ? 1 : 0.7, borderWidth: selected ? 2 : 1 }}
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+                    <label className="form-label" htmlFor="feedbackComment">
+                      {t('feedbackCommentLabel')}
+                    </label>
+                    <textarea
+                      id="feedbackComment"
+                      className="form-textarea"
+                      rows={3}
+                      value={feedbackComment}
+                      onChange={(e) => setFeedbackComment(e.target.value)}
+                      placeholder={t('feedbackCommentPlaceholder')}
+                      disabled={feedbackSubmitting || feedbackSubmitted}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '0.75rem' }}>
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() => void sendFeedback()}
+                      disabled={feedbackSubmitting || feedbackSubmitted || !feedbackVerdict}
+                    >
+                      {feedbackSubmitting ? t('feedbackSubmitting') : t('feedbackSubmit')}
+                    </button>
                   </div>
                   {feedbackMessage && (
                     <div style={{ fontSize: '0.85rem', color: '#374151', marginBottom: '0.5rem' }}>
