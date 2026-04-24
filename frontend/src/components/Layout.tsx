@@ -25,6 +25,7 @@ export function Layout() {
             <Link to="/dashboard">{t('navDashboard')}</Link>
             <Link to="/students">{t('navStudents')}</Link>
             <Link to="/custom-prompts">{t('navCustomPrompts')}</Link>
+            <Link to="/prompt-feedback">{t('navPromptFeedback')}</Link>
           </nav>
         </div>
         <div className="app-header-right">

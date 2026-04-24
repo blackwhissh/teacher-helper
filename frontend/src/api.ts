@@ -332,6 +332,66 @@ export interface CustomPromptFeedbackResponse {
   message: string
 }
 
+export interface PromptFeedbackApprovalRate {
+  promptVersion: string
+  totalFeedback: number
+  goodCount: number
+  approvalRatePercent: number
+}
+
+export interface PromptFeedbackNegativeByLanguage {
+  preferredLanguage: string
+  negativeFeedback: number
+}
+
+export interface PromptFeedbackNegativeByReasonTag {
+  reasonTag: PromptFeedbackReasonTag
+  negativeFeedback: number
+}
+
+export interface PromptFeedbackListItem {
+  feedbackId: string
+  correlationId: string
+  studentProfileId: number | null
+  preferredLanguage: string
+  creativityMode: string
+  promptVersion: string
+  verdict: PromptFeedbackVerdict
+  reasonTags: PromptFeedbackReasonTag[]
+  comment: string | null
+  createdAt: string
+}
+
+export interface PromptFeedbackPageResponse {
+  items: PromptFeedbackListItem[]
+  page: number
+  size: number
+  totalPages: number
+  totalItems: number
+}
+
+export interface PromptFeedbackDetailResponse {
+  feedbackId: string
+  correlationId: string
+  studentProfileId: number | null
+  preferredLanguage: string
+  creativityMode: string
+  promptVersion: string
+  verdict: PromptFeedbackVerdict
+  reasonTags: PromptFeedbackReasonTag[]
+  comment: string | null
+  taskPrompt: string
+  generatedContent: string
+  verificationSnapshotJson: string
+  createdAt: string
+}
+
+export interface CustomPromptFeedbackAnalyticsResponse {
+  approvalRateByPromptVersion: PromptFeedbackApprovalRate[]
+  negativeFeedbackByLanguage: PromptFeedbackNegativeByLanguage[]
+  topNegativeReasonTags: PromptFeedbackNegativeByReasonTag[]
+}
+
 export interface CustomPromptPdfRequest {
   studentProfileId?: number | null
   preferredLanguage?: string
@@ -360,6 +420,29 @@ export async function submitCustomPromptFeedback(
   request: CustomPromptFeedbackRequest
 ): Promise<CustomPromptFeedbackResponse> {
   const { data } = await api.post<CustomPromptFeedbackResponse>('/api/adaptations/custom/feedback', request)
+  return data
+}
+
+export async function getCustomPromptFeedbackAnalytics(): Promise<CustomPromptFeedbackAnalyticsResponse> {
+  const { data } = await api.get<CustomPromptFeedbackAnalyticsResponse>(
+    '/api/adaptations/custom/feedback/analytics'
+  )
+  return data
+}
+
+export async function listCustomPromptFeedback(page = 0, size = 10): Promise<PromptFeedbackPageResponse> {
+  const { data } = await api.get<PromptFeedbackPageResponse>('/api/adaptations/custom/feedback', {
+    params: { page, size },
+  })
+  return data
+}
+
+export async function getCustomPromptFeedbackDetail(
+  feedbackId: string
+): Promise<PromptFeedbackDetailResponse> {
+  const { data } = await api.get<PromptFeedbackDetailResponse>(
+    `/api/adaptations/custom/feedback/${feedbackId}`
+  )
   return data
 }
 
