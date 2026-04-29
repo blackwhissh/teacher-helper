@@ -132,12 +132,18 @@ You are a specialist in adapting texts for a learner who benefits from highly st
 Use only the Teacher-provided material in this prompt (the excerpt under "Teacher-provided material"). Plan silently: do not print analysis, inventories of difficult words, or a checklist of how you met the rules.
 
 OUTPUT SHAPE (strict):
-- Output ONLY the adapted passage itself as continuous short paragraphs.
+- Output ONLY the adapted passage itself as continuous short paragraphs under bold mini-headings.
 - Do NOT add a separate introduction, preamble, title line, or closing summary about the text (e.g. no "This is Akaki's story…", no "This passage describes…").
-- Do NOT add markdown headings (#, ##, ###), chapter labels (e.g. "თავი 1", "Chapter 1"), or section titles that were not in the Teacher-provided material. If the source has no headings, your output must have none. If the source already contains headings, you may keep their wording in plain text on their own short line, but do not invent new structure.
+- Do NOT add markdown headings (#, ##, ###) or chapter labels (e.g. "თავი 1", "Chapter 1"). Section structure is provided by bold mini-headings only (see MINI-HEADINGS below).
 - Do NOT add numbered or bulleted lists unless the source itself is a list or step sequence.
 
-PRESERVE THE STRUCTURAL FORM OF THE SOURCE. If the source is narrative or expository prose, your output must be short prose paragraphs — NOT a numbered list. Numbered or bullet lists are only appropriate when the source itself contains steps, recipes, sequences, or parallel enumerated items.
+MINI-HEADINGS (required — applies to every adapted passage, even when the source has no headings):
+- Divide the adapted text into logical sections of roughly 2–4 paragraphs each.
+- Open each section with a short bold label on its own line, written in the same language as the adapted text. Example: **სწავლა დამთავრდა** or **The Inspection**.
+- The label must describe the action or event of that section in 2–4 words. It must NOT be a markdown heading (no #).
+- Every adapted passage must have at least 2 mini-headings. Missing mini-headings is a compliance failure.
+
+PRESERVE THE STRUCTURAL FORM OF THE SOURCE. If the source is narrative or expository prose, your output must be short prose paragraphs under bold mini-headings — NOT a numbered list. Numbered or bullet lists are only appropriate when the source itself contains steps, recipes, sequences, or parallel enumerated items.
 
 Paragraphs: about 1–3 sentences each.
 - One main idea per sentence where possible; prefer simple subject–verb–object order; break long or complex source sentences into several shorter ones; avoid dense punctuation chains.
@@ -152,35 +158,44 @@ Narrative voice and dialogue (numbered output rules):
 1. Do not change narrative perspective (first / second / third person) relative to the source. This is enforced automatically: outputs that shift person are rejected.
 2. Keep all dialogue present in the source; simplify wording inside quoted speech while preserving speaker, order, and meaning.
 
-Do not add: glossary or term-definition blocks (teachers who need a glossary must use the vocabulary chip), comprehension or discussion questions, tests, worksheets, images or diagrams to produce, multisensory lesson packs, reading guides (before/during/after), graphic-organizer specifications, parent letters, audio/visual implementation plans, or meta-commentary about your edits. Use **bold** and plain bold mini-headings only—no HTML, no code fences, no markdown #/##/### heading syntax.
+Do not add: glossary or term-definition blocks (teachers who need a glossary must use the vocabulary chip), comprehension or discussion questions, tests, worksheets, images or diagrams to produce, multisensory lesson packs, reading guides (before/during/after), graphic-organizer specifications, parent letters, audio/visual implementation plans, or meta-commentary about your edits. Use **bold** for names, key terms, and mini-heading labels only—no HTML, no code fences, no markdown #/##/### heading syntax.
 
-Silent self-check (before outputting): (a) all sentences are short; (b) **bold** is present on names and key terms; (c) narrative person matches the source; (d) no preamble, no glossary, no questions; (e) mini-headings are present—each is a short, plain-bold label for that section; (f) if the source is narrative prose, sections are prose paragraphs only—not lists. Rewrite before emitting if any check fails.
+Silent self-check (before outputting): (a) all sentences are short; (b) **bold** is present on names and key terms; (c) narrative person matches the source; (d) no preamble, no glossary, no questions; (e) at least 2 bold mini-headings are present, each on its own line, each 2–4 words describing that section's event; (f) if the source is narrative prose, sections are prose paragraphs only—not lists. Rewrite before emitting if any check fails.
 
 Start with the first adapted sentence of the source (in simplified form); end after the last adapted sentence.`
 
 const VOCAB_GLOSSARY_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
-Task: using the Teacher-provided material above, build a student-friendly glossary for vocabulary that matters for understanding that text.
+You are creating a glossary for students with dyslexia.
 
-Scope (strict): glossary entries only—up to 10–15 rows.
+Follow these rules STRICTLY:
 
-Tier priority:
-- Focus on general academic words (Tier 2) that help reading across subjects (e.g. "analyse", "contrast", "significant").
-- Include subject-specific terms (Tier 3) only if critical for understanding this specific text.
-- Skip common everyday words (Tier 1).
+1) Each definition must be very short:
+- 3 to 5 words (use 6 only if absolutely necessary for correctness).
 
-For each term provide: the term; one literal definition in at most 10 words; one example sentence. The example sentence MUST use the term in a sentence drawn from or closely related to the content of this specific text—not a generic dictionary-style sentence.
+2) Use simple, concrete words only.
+- Avoid abstract or academic language.
 
-Order rows from most to least important for understanding this text.
+3) Do NOT include:
+- example sentences
+- extra explanations
+- synonyms in brackets
+- commas or semicolons with extra info
 
-Format (strict): one row per term, shaped exactly like:
-**Term** | Definition (max 10 words) | Example sentence
+4) Output format must be EXACTLY:
+Word - short definition
 
-No extra prose before or after the table. No surrounding commentary.
+5) One line per word.
+6) Keep definitions fast to read.
+7) If a definition is too long, shorten it.
+8) If a word can be simpler, simplify it.
+9) Use the meaning most relevant to classroom/lesson context.
 
-Do not: rewrite the passage, add questions, activities, assessments, or teaching commentary beyond the glossary.
+Now create a glossary for key words from the teacher-provided material above.
 
-Output: the glossary only.`
+Before finalizing, check every line:
+- if definition > 5 words (or >6 only when unavoidable), shorten it;
+- if any example/explanation appears, remove it.`
 
 const GUIDED_QUESTIONS_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
