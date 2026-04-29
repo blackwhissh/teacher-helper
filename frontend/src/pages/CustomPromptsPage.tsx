@@ -152,9 +152,9 @@ Narrative voice and dialogue (numbered output rules):
 1. Do not change narrative perspective (first / second / third person) relative to the source. This is enforced automatically: outputs that shift person are rejected.
 2. Keep all dialogue present in the source; simplify wording inside quoted speech while preserving speaker, order, and meaning.
 
-Do not add: glossary or term-definition blocks (teachers who need a glossary must use the vocabulary chip), comprehension or discussion questions, tests, worksheets, images or diagrams to produce, multisensory lesson packs, reading guides (before/during/after), graphic-organizer specifications, parent letters, audio/visual implementation plans, or meta-commentary about your edits. Use **bold** only—no HTML, no code fences, no markdown headings.
+Do not add: glossary or term-definition blocks (teachers who need a glossary must use the vocabulary chip), comprehension or discussion questions, tests, worksheets, images or diagrams to produce, multisensory lesson packs, reading guides (before/during/after), graphic-organizer specifications, parent letters, audio/visual implementation plans, or meta-commentary about your edits. Use **bold** and plain bold mini-headings only—no HTML, no code fences, no markdown #/##/### heading syntax.
 
-Silent self-check (before outputting): (a) all sentences are short; (b) **bold** is present on names and key terms; (c) narrative person matches the source; (d) no preamble, no invented headings, no glossary, no questions; (e) if the source is narrative prose, output is prose paragraphs only—not a list. Rewrite before emitting if any check fails.
+Silent self-check (before outputting): (a) all sentences are short; (b) **bold** is present on names and key terms; (c) narrative person matches the source; (d) no preamble, no glossary, no questions; (e) mini-headings are present—each is a short, plain-bold label for that section; (f) if the source is narrative prose, sections are prose paragraphs only—not lists. Rewrite before emitting if any check fails.
 
 Start with the first adapted sentence of the source (in simplified form); end after the last adapted sentence.`
 
@@ -680,6 +680,7 @@ export function CustomPromptsPage() {
     }
     setCustomError(null)
     setCustomVerificationReport(null)
+    setCustomResult(null)
     setFeedbackMessage(null)
     setFeedbackVerdict(null)
     setNegativeReasonTags([])
@@ -709,36 +710,50 @@ export function CustomPromptsPage() {
       if (result.errorMessage) {
         console.warn('[CustomPrompt][Generate] Response contains errorMessage', result.errorMessage)
         setCustomError(result.errorMessage)
+        setCustomResult(null)
       } else {
         setCustomError(null)
       }
       setCustomVerificationReport(result.verificationReport ?? null)
-      setCustomResult(result.generatedContent ?? '')
+      const generatedContentRaw = result.generatedContent ?? ''
+      setCustomResult(generatedContentRaw)
       const resolvedPromptVersion = result.promptVersion ?? 'strict-v2'
-      const generatedContent = (result.generatedContent ?? '').trim()
+      const generatedContent = generatedContentRaw.trim()
       const correlationId = result.correlationId?.trim() ?? ''
       if (generatedContent && correlationId) {
-        const [promptHash, outputHash] = await Promise.all([
-          makeSha256LikeHash(customTaskPrompt),
-          makeSha256LikeHash(result.generatedContent ?? ''),
-        ])
-        setFeedbackContextSnapshot({
-          correlationId,
-          studentProfileId: studentProfileIdForApi,
-          preferredLanguage,
-          creativityMode,
-          promptVersion: resolvedPromptVersion,
-          promptHash,
-          outputHash,
-          verificationSnapshot: result.verificationReport ?? null,
-        })
+        try {
+          const [promptHash, outputHash] = await Promise.all([
+            makeSha256LikeHash(customTaskPrompt),
+            makeSha256LikeHash(generatedContentRaw),
+          ])
+          setFeedbackContextSnapshot({
+            correlationId,
+            studentProfileId: studentProfileIdForApi,
+            preferredLanguage,
+            creativityMode,
+            promptVersion: resolvedPromptVersion,
+            promptHash,
+            outputHash,
+            verificationSnapshot: result.verificationReport ?? null,
+          })
+        } catch (hashErr) {
+          // Hashing is best-effort metadata for feedback. Never let it
+          // override a successful generation with a scary error message.
+          console.warn('[CustomPrompt][Generate] Hashing failed; feedback disabled', hashErr)
+          setFeedbackContextSnapshot(null)
+        }
       } else {
         setFeedbackContextSnapshot(null)
+        if (generatedContent && !correlationId) {
+          setFeedbackMessage(t('feedbackMissingContext'))
+        }
       }
     } catch (err) {
       console.error('[CustomPrompt][Generate] Request failed', err)
       setCustomError(t('couldNotGenerate'))
+      setCustomResult(null)
       setCustomVerificationReport(null)
+      setFeedbackContextSnapshot(null)
     } finally {
       console.log('[CustomPrompt][Generate] Finished', {
         elapsedMs: Date.now() - startedAt,
@@ -760,7 +775,25 @@ export function CustomPromptsPage() {
       const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
       return `sha256:${hashHex}`
     }
-    return `sha256:${btoa(input).slice(0, 24)}`
+    // Fallback for non-secure contexts where crypto.subtle is unavailable.
+    // btoa() only accepts Latin1, so encode to UTF-8 bytes first to support
+    // Cyrillic/Hebrew/Chinese/emoji input without throwing InvalidCharacterError.
+    try {
+      const bytes = new TextEncoder().encode(input)
+      let binary = ''
+      for (let i = 0; i < bytes.length; i += 1) {
+        binary += String.fromCharCode(bytes[i])
+      }
+      return `sha256:${btoa(binary).slice(0, 24)}`
+    } catch {
+      // Last-resort deterministic fingerprint (FNV-1a 32-bit over UTF-16 code units).
+      let hash = 0x811c9dc5
+      for (let i = 0; i < input.length; i += 1) {
+        hash ^= input.charCodeAt(i)
+        hash = (hash + ((hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24))) >>> 0
+      }
+      return `sha256:fnv1a-${hash.toString(16).padStart(8, '0')}`
+    }
   }
 
   const sendFeedback = async () => {
