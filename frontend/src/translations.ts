@@ -225,6 +225,15 @@ export const translations: Record<Lang, Record<string, string>> = {
     customCreativityCreative: 'Creative (more variation)',
     customCreativityHelp:
       'Strict follows instructions most closely, Balanced mixes compliance with some variation, Creative allows the most variation.',
+    aiModelAnalysisLabel: 'Analysis model',
+    aiModelTranslationLabel: 'Translation model',
+    aiModelAnalysisHelp:
+      'Used for adaptation and generation in any output language (English or Georgian).',
+    aiModelTranslationHelp:
+      'Used only when the task explicitly asks to translate text (not for Georgian output alone).',
+    modelUsedIndicator: 'Generated with {model} ({role})',
+    aiModelRoleAnalysis: 'Analysis',
+    aiModelRoleTranslation: 'Translation',
     customSavedAsUnit: 'Saved as a new unit plan: "{title}". You can find it under Unit plans.',
     customSavedAsAssignment: 'Saved as a new assignment: "{title}". You can find it under Assignments.',
     readyMadePromptsTitle: 'Ready-made prompts',
@@ -549,6 +558,15 @@ export const translations: Record<Lang, Record<string, string>> = {
     customCreativityCreative: 'კრეატიული (მეტი ვარიაცია)',
     customCreativityHelp:
       'მკაცრი რეჟიმი ყველაზე ზუსტად მიჰყვება ინსტრუქციას, ბალანსირებული აერთიანებს სიზუსტეს და მცირე ვარიაციას, კრეატიული ყველაზე მეტ ვარიაციას იძლევა.',
+    aiModelAnalysisLabel: 'ანალიზის მოდელი',
+    aiModelTranslationLabel: 'თარგმანის მოდელი',
+    aiModelAnalysisHelp:
+      'გამოიყენება ადაპტაციისა და გენერაციისთვის ნებისმიერ გამომავალ ენაზე (ინგლისური ან ქართული).',
+    aiModelTranslationHelp:
+      'გამოიყენება მხოლოდ მაშინ, როცა დავალება პირდაპირ თარგმნას სთხოვს (მხოლოდ ქართული გამომავალი არ არის საკმარისი).',
+    modelUsedIndicator: 'გენერირებულია {model}-ით ({role})',
+    aiModelRoleAnalysis: 'ანალიზი',
+    aiModelRoleTranslation: 'თარგმანი',
     customSavedAsUnit: 'შენახულია, როგორც ახალი სასწავლო გეგმა: „{title}“. იპოვით გვერდზე „სასწავლო გეგმები“.',
     customSavedAsAssignment: 'შენახულია, როგორც ახალი დავალება: „{title}“. იპოვით გვერდზე „დავალებები“.',
     readyMadePromptsTitle: 'მზა მოთხოვნები',

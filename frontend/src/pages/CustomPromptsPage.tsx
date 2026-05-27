@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   downloadCustomPromptPdf,
+  listAiModels,
   listStudentProfiles,
+  type AiModelsCatalog,
   type PromptFeedbackVerdict,
   runCustomPrompt,
   submitCustomPromptFeedback,
@@ -316,6 +318,8 @@ Do not: rewrite the passage, add glossary, formal tests, reading-guide sections,
 Output: the numbered activity list only.`
 
 const CREATIVITY_MODE_STORAGE_KEY = 'customPromptCreativityMode'
+const ANALYSIS_MODEL_STORAGE_KEY = 'customPromptAnalysisModel'
+const TRANSLATION_MODEL_STORAGE_KEY = 'customPromptTranslationModel'
 
 function readStoredCreativityMode(): 'strict' | 'balanced' | 'creative' {
   try {
@@ -327,6 +331,28 @@ function readStoredCreativityMode(): 'strict' | 'balanced' | 'creative' {
     /* ignore */
   }
   return 'strict'
+}
+
+function readStoredModel(storageKey: string, fallback: string): string {
+  try {
+    const value = localStorage.getItem(storageKey)?.trim()
+    if (value) {
+      return value
+    }
+  } catch {
+    /* ignore */
+  }
+  return fallback
+}
+
+function formatModelRoleLabel(role: string | null | undefined, t: (key: string) => string): string {
+  if (role === 'translation') {
+    return t('aiModelRoleTranslation')
+  }
+  if (role === 'analysis') {
+    return t('aiModelRoleAnalysis')
+  }
+  return role ?? ''
 }
 
 const PARENT_NOTE_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
@@ -417,10 +443,15 @@ export function CustomPromptsPage() {
 
   const [preferredLanguage, setPreferredLanguage] = useState('EN')
   const [creativityMode, setCreativityMode] = useState<'strict' | 'balanced' | 'creative'>(readStoredCreativityMode)
+  const [analysisModel, setAnalysisModel] = useState('')
+  const [translationModel, setTranslationModel] = useState('')
+  const [aiModelsCatalog, setAiModelsCatalog] = useState<AiModelsCatalog | null>(null)
   const [customStudentId, setCustomStudentId] = useState<number | null>(null)
   const [customMaterial, setCustomMaterial] = useState('')
   const [customTaskPrompt, setCustomTaskPrompt] = useState('')
   const [customResult, setCustomResult] = useState<string | null>(null)
+  const [resultModelUsed, setResultModelUsed] = useState<string | null>(null)
+  const [resultModelRole, setResultModelRole] = useState<string | null>(null)
   const [customSubmitting, setCustomSubmitting] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [customError, setCustomError] = useState<string | null>(null)
@@ -646,8 +677,18 @@ export function CustomPromptsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const data = await listStudentProfiles()
-        setProfiles(data)
+        const [profilesData, modelsData] = await Promise.all([
+          listStudentProfiles(),
+          listAiModels(),
+        ])
+        setProfiles(profilesData)
+        setAiModelsCatalog(modelsData)
+        setAnalysisModel((current) =>
+          current || readStoredModel(modelsData.analysis.defaultModel, modelsData.analysis.defaultModel)
+        )
+        setTranslationModel((current) =>
+          current || readStoredModel(modelsData.translation.defaultModel, modelsData.translation.defaultModel)
+        )
       } catch (err) {
         console.error(err)
         setError(t('couldNotLoadProfiles'))
@@ -665,6 +706,28 @@ export function CustomPromptsPage() {
       /* ignore */
     }
   }, [creativityMode])
+
+  useEffect(() => {
+    if (!analysisModel) {
+      return
+    }
+    try {
+      localStorage.setItem(ANALYSIS_MODEL_STORAGE_KEY, analysisModel)
+    } catch {
+      /* ignore */
+    }
+  }, [analysisModel])
+
+  useEffect(() => {
+    if (!translationModel) {
+      return
+    }
+    try {
+      localStorage.setItem(TRANSLATION_MODEL_STORAGE_KEY, translationModel)
+    } catch {
+      /* ignore */
+    }
+  }, [translationModel])
 
   const handleCustomSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -696,6 +759,8 @@ export function CustomPromptsPage() {
     setCustomError(null)
     setCustomVerificationReport(null)
     setCustomResult(null)
+    setResultModelUsed(null)
+    setResultModelRole(null)
     setFeedbackMessage(null)
     setFeedbackVerdict(null)
     setNegativeReasonTags([])
@@ -715,6 +780,8 @@ export function CustomPromptsPage() {
         material: customMaterial,
         taskPrompt: customTaskPrompt,
         readyMadePromptId: selectedReadyPromptId,
+        analysisModel: analysisModel || null,
+        translationModel: translationModel || null,
       }
 
       console.log('[CustomPrompt][Generate] Sending request payload', requestPayload)
@@ -730,6 +797,8 @@ export function CustomPromptsPage() {
         setCustomError(null)
       }
       setCustomVerificationReport(result.verificationReport ?? null)
+      setResultModelUsed(result.modelUsed ?? null)
+      setResultModelRole(result.modelRole ?? null)
       const generatedContentRaw = result.generatedContent ?? ''
       setCustomResult(generatedContentRaw)
       const resolvedPromptVersion = result.promptVersion ?? 'strict-v2'
@@ -767,6 +836,8 @@ export function CustomPromptsPage() {
       console.error('[CustomPrompt][Generate] Request failed', err)
       setCustomError(t('couldNotGenerate'))
       setCustomResult(null)
+      setResultModelUsed(null)
+      setResultModelRole(null)
       setCustomVerificationReport(null)
       setFeedbackContextSnapshot(null)
     } finally {
@@ -1247,9 +1318,76 @@ export function CustomPromptsPage() {
                 </p>
               </div>
 
+              <div className="form-field">
+                <label className="form-label" htmlFor="analysisModelSelect">
+                  {t('aiModelAnalysisLabel')}
+                </label>
+                <select
+                  id="analysisModelSelect"
+                  className="form-select"
+                  value={analysisModel}
+                  onChange={(e) => setAnalysisModel(e.target.value)}
+                  disabled={!aiModelsCatalog}
+                >
+                  {(aiModelsCatalog?.analysis.options ?? []).map((modelId) => (
+                    <option key={modelId} value={modelId}>
+                      {modelId}
+                    </option>
+                  ))}
+                </select>
+                <p style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#6b7280' }}>
+                  {t('aiModelAnalysisHelp')}
+                </p>
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="translationModelSelect">
+                  {t('aiModelTranslationLabel')}
+                </label>
+                <select
+                  id="translationModelSelect"
+                  className="form-select"
+                  value={translationModel}
+                  onChange={(e) => setTranslationModel(e.target.value)}
+                  disabled={!aiModelsCatalog}
+                >
+                  {(aiModelsCatalog?.translation.options ?? []).map((modelId) => (
+                    <option key={modelId} value={modelId}>
+                      {modelId}
+                    </option>
+                  ))}
+                </select>
+                <p style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#6b7280' }}>
+                  {t('aiModelTranslationHelp')}
+                </p>
+              </div>
+
               {customError && (
                 <div className="form-field" style={{ gridColumn: '1 / -1' }}>
                   <p className="error-text">{customError}</p>
+                </div>
+              )}
+
+              {resultModelUsed && (customResult || customError) && (
+                <div className="form-field" style={{ gridColumn: '1 / -1' }}>
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: '9999px',
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      color: '#1d4ed8',
+                      fontSize: '0.82rem',
+                      fontWeight: 500,
+                    }}
+                  >
+                    {t('modelUsedIndicator')
+                      .replace('{model}', resultModelUsed)
+                      .replace('{role}', formatModelRoleLabel(resultModelRole, t))}
+                  </div>
                 </div>
               )}
 
