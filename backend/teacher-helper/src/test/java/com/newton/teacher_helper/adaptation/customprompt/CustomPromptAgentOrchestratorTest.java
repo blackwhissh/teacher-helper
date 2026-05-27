@@ -18,6 +18,9 @@ import static org.mockito.Mockito.when;
 
 class CustomPromptAgentOrchestratorTest {
 
+    private static final String ANALYSIS_MODEL = "gemini-3.1-pro-preview";
+    private static final String TRANSLATION_MODEL = "gemini-2.5-flash";
+
     @Test
     void passesOnFirstAttemptWhenJudgeReturnsValidPassJson() {
         ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
@@ -29,7 +32,8 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -60,7 +64,8 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"repaired\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -91,7 +96,8 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -120,7 +126,8 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -157,7 +164,8 @@ class CustomPromptAgentOrchestratorTest {
                         "{\"passed\":true,\"judgeIssues\":[],\"missingDimensions\":[],\"lastFeedback\":\"ok\"}"
                 );
 
-        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(builder, new ObjectMapper(), true);
+        CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
