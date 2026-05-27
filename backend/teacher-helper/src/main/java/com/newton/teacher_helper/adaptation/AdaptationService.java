@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -46,6 +47,8 @@ public class AdaptationService {
     private final int customPromptMaxRetries;
     private final long customPromptCacheTtlMs;
     private final int customPromptMaterialMaxChars;
+    private final String analysisModel;
+    private final String translationModel;
     private final Map<String, CachedCustomPromptResult> customPromptCache = new ConcurrentHashMap<>();
 
     public AdaptationService(ChatClient.Builder chatClientBuilder,
@@ -55,7 +58,9 @@ public class AdaptationService {
                              CustomPromptAgentOrchestrator customPromptAgentOrchestrator,
                              @Value("${teacher-helper.custom-prompt.max-retries:3}") int customPromptMaxRetries,
                              @Value("${teacher-helper.custom-prompt.cache-ttl-ms:0}") long customPromptCacheTtlMs,
-                             @Value("${teacher-helper.custom-prompt.material-max-chars:16000}") int customPromptMaterialMaxChars) {
+                             @Value("${teacher-helper.custom-prompt.material-max-chars:16000}") int customPromptMaterialMaxChars,
+                             @Value("${app.ai.models.analysis:gemini-3.1-pro-preview}") String analysisModel,
+                             @Value("${app.ai.models.translation:gemini-2.5-flash}") String translationModel) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
         this.adaptedUnitPlanRepository = adaptedUnitPlanRepository;
@@ -64,6 +69,8 @@ public class AdaptationService {
         this.customPromptMaxRetries = Math.max(0, customPromptMaxRetries);
         this.customPromptCacheTtlMs = Math.max(0L, customPromptCacheTtlMs);
         this.customPromptMaterialMaxChars = Math.max(1024, customPromptMaterialMaxChars);
+        this.analysisModel = safeString(analysisModel);
+        this.translationModel = safeString(translationModel);
     }
 
     public AdaptedUnitPlanResponse adaptForStudent(User user, UnitPlan unit, StudentProfile profile, String preferredLanguage) {
@@ -72,6 +79,9 @@ public class AdaptationService {
 
         try {
             String response = chatClient.prompt()
+                    .options(VertexAiGeminiChatOptions.builder()
+                            .model(resolveModelForLanguage(normalizedLanguage))
+                            .build())
                     .system("""
                             You are an expert in inclusive education and IB curriculum design.
                             Return strictly valid JSON only.
@@ -844,6 +854,13 @@ public class AdaptationService {
             return "balanced";
         }
         return "strict";
+    }
+
+    private String resolveModelForLanguage(String normalizedLanguage) {
+        if ("KA".equalsIgnoreCase(safeString(normalizedLanguage))) {
+            return translationModel.isBlank() ? "gemini-2.5-flash" : translationModel;
+        }
+        return analysisModel.isBlank() ? "gemini-3.1-pro-preview" : analysisModel;
     }
 
     private record ParsedAdaptation(

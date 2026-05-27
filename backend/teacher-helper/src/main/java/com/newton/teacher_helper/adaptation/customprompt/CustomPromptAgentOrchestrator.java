@@ -35,15 +35,21 @@ public class CustomPromptAgentOrchestrator {
     private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
     private final boolean strictV2Enabled;
+    private final String analysisModel;
+    private final String translationModel;
 
     public CustomPromptAgentOrchestrator(
             ChatClient.Builder chatClientBuilder,
             ObjectMapper objectMapper,
-            @Value("${app.adaptation.custom-prompt.strict-v2-enabled:true}") boolean strictV2Enabled
+            @Value("${app.adaptation.custom-prompt.strict-v2-enabled:true}") boolean strictV2Enabled,
+            @Value("${app.ai.models.analysis:gemini-3.1-pro-preview}") String analysisModel,
+            @Value("${app.ai.models.translation:gemini-2.5-flash}") String translationModel
     ) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
         this.strictV2Enabled = strictV2Enabled;
+        this.analysisModel = safeString(analysisModel);
+        this.translationModel = safeString(translationModel);
     }
 
     public record HardGateResult(String generatedContent,
@@ -126,7 +132,11 @@ public class CustomPromptAgentOrchestrator {
         String generationSeed = userPrompt;
         boolean lastFailureDeterministicOnly = false;
 
-        VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(creativityMode, readyMadePromptId);
+        VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(
+                creativityMode,
+                readyMadePromptId,
+                preferredLanguageNormalized
+        );
         for (int attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex++) {
             int attemptNumber = attemptIndex + 1;
             try {
@@ -533,7 +543,7 @@ public class CustomPromptAgentOrchestrator {
 
         String response = chatClient
                 .prompt()
-                .options(judgeVerificationOptions())
+                .options(judgeVerificationOptions(preferredLanguageNormalized))
                 .system(judgeSystem)
                 .user(judgeUser)
                 .call()
@@ -565,7 +575,7 @@ public class CustomPromptAgentOrchestrator {
 
         String repaired = chatClient
                 .prompt()
-                .options(judgeVerificationOptions())
+                .options(judgeVerificationOptions(preferredLanguageNormalized))
                 .system(repairSystem)
                 .user(repairUser)
                 .call()
@@ -712,7 +722,11 @@ public class CustomPromptAgentOrchestrator {
         return Duration.between(start, Instant.now()).toMillis();
     }
 
-    private static VertexAiGeminiChatOptions generationOptionsForMode(String creativityMode, String readyMadePromptId) {
+    private VertexAiGeminiChatOptions generationOptionsForMode(
+            String creativityMode,
+            String readyMadePromptId,
+            String preferredLanguageNormalized
+    ) {
         String mode = safeString(creativityMode).toLowerCase(Locale.ROOT);
         double temperature;
         double topP;
@@ -737,6 +751,7 @@ public class CustomPromptAgentOrchestrator {
             topP = Math.min(topP, 0.82);
         }
         return VertexAiGeminiChatOptions.builder()
+                .model(resolveModelForLanguage(preferredLanguageNormalized))
                 .temperature(temperature)
                 .topP(topP)
                 .build();
@@ -862,11 +877,19 @@ public class CustomPromptAgentOrchestrator {
     /**
      * Deterministic sampling for judge + JSON repair; independent of creativity mode.
      */
-    private static VertexAiGeminiChatOptions judgeVerificationOptions() {
+    private VertexAiGeminiChatOptions judgeVerificationOptions(String preferredLanguageNormalized) {
         return VertexAiGeminiChatOptions.builder()
+                .model(resolveModelForLanguage(preferredLanguageNormalized))
                 .temperature(0.1)
                 .topP(0.85)
                 .build();
+    }
+
+    private String resolveModelForLanguage(String preferredLanguageNormalized) {
+        if ("KA".equalsIgnoreCase(safeString(preferredLanguageNormalized))) {
+            return translationModel.isBlank() ? "gemini-2.5-flash" : translationModel;
+        }
+        return analysisModel.isBlank() ? "gemini-3.1-pro-preview" : analysisModel;
     }
 }
 

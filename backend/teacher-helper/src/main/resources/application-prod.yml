@@ -14,6 +14,9 @@ spring:
           location: ${VERTEX_LOCATION:europe-southwest1}
           # Leave unset to use Application Default Credentials on GCP VM.
           credentials-uri: ${VERTEX_CREDENTIALS_URI:}
+          chat:
+            options:
+              model: ${AI_MODEL_TRANSLATION:${APP_AI_MODELS_TRANSLATION:gemini-2.5-flash}}
 
 security:
   jwt:
@@ -30,6 +33,10 @@ management:
       show-details: never
 
 app:
+  ai:
+    models:
+      analysis: ${AI_MODEL_ANALYSIS:${APP_AI_MODELS_ANALYSIS:gemini-3.1-pro-preview}}
+      translation: ${AI_MODEL_TRANSLATION:${APP_AI_MODELS_TRANSLATION:gemini-2.5-flash}}
   security:
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:https://example.com}

@@ -52,6 +52,16 @@ Set secure values for:
 
 If you are using ADC via VM service account, keep `VERTEX_CREDENTIALS_URI` empty.
 
+Optional: configure Vertex region and Gemini model IDs via YAML (no JAR rebuild):
+
+```bash
+sudo cp /opt/teacher-helper/deploy/vm/application-override.yml.example /etc/teacher-helper/application-override.yml
+sudo chmod 600 /etc/teacher-helper/application-override.yml
+sudo nano /etc/teacher-helper/application-override.yml
+```
+
+Restart the backend after edits: `sudo systemctl restart teacher-helper`.
+
 ## 4) Install systemd + Nginx config
 
 ```bash

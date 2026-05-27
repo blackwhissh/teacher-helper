@@ -39,6 +39,8 @@ spring:
           api-endpoint: ${VERTEX_API_ENDPOINT:aiplatform.googleapis.com}
           chat:
             options:
+              # Fallback when a request does not set .model(); keep in sync with app.ai.models (see teacher-helper.env).
+              model: ${AI_MODEL_TRANSLATION:${APP_AI_MODELS_TRANSLATION:gemini-2.5-flash}}
               # Lower sampling for factual / instruction-following accuracy (custom prompts, adaptation, judge).
               temperature: 0.2
               top-p: 0.85
@@ -70,6 +72,11 @@ server:
     max-http-form-post-size: 50MB
 
 app:
+  ai:
+    models:
+      # Set in /etc/teacher-helper/teacher-helper.env (AI_MODEL_* or APP_AI_MODELS_*).
+      analysis: ${AI_MODEL_ANALYSIS:${APP_AI_MODELS_ANALYSIS:gemini-3.1-pro-preview}}
+      translation: ${AI_MODEL_TRANSLATION:${APP_AI_MODELS_TRANSLATION:gemini-2.5-flash}}
   adaptation:
     custom-prompt:
       strict-v2-enabled: ${STRICT_PROMPT_V2_ENABLED:true}
