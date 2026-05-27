@@ -1,0 +1,194 @@
+გამარჯობა,
+
+ჩვენი ფაიფლაინისთვის (ანალიზი + მკაცრი ვერიფიკაცია + ხელახლა მცდელობა) საუკეთესო ხარისხის არჩევანი Gemini მოდელებიდან არის 3.1 pro.
+თუ ფასი/სიჩქარე უფრო პრიორიტეტულია, მაშინ უკეთესი ბალანსი აქვთ Flash მოდელებს. 
+
+რაც შეეხება Perplexity, ეს ხი მეტად კონცენტრირებულია წყაროებზე, ინფორმაციის მოსაძიებლად, რადგან აქვს up-to-date ინფო, მაგრამ ჩვენთვის პრიორიტეტულია სწორი და მკაცრი ანალიზი.
+
+აქვე დავურთავ სხვადასხვა მოდელების ფასებს და შედარებებს:
+
+
+Gemini 3.1 Pro
+Input: $2.00 / 1M (თუ prompt > 200k tokens: $4.00 / 1M)
+Output: $12.00 / 1M (თუ prompt > 200k tokens: $18.00 / 1M)
+
+Gemini 3 Flash 
+Input: $0.50 / 1M
+Output: $3.00 / 1M
+
+Gemini 2.5 Flash
+Input: $0.30 / 1M
+Output: $2.50 / 1M
+
+ქეისების  შედარება ტოკენების რაოდენობის მიხედვით:
+
+ქეისი A - მცირე მოთხოვნა
+10k input + 1.5k output tokens
+Gemini 3.1 Pro: $0.038
+Gemini 3 Flash: $0.0095
+Gemini 2.5 Flash: $0.00675
+
+ქეისი B - საშუალო მოთხოვნა
+50k input + 2k output tokens
+Gemini 3.1 Pro: $0.124
+Gemini 3 Flash: $0.031
+Gemini 2.5 Flash: $0.020
+
+ქეისი C - დიდი მოთხოვნა (მაგრამ <=200k input)
+180k input + 4k output tokens
+Gemini 3.1 Pro: $0.408
+Gemini 3 Flash: $0.102
+Gemini 2.5 Flash: $0.064
+
+ქეისი D - ძალიან დიდი მოთხოვნა (>200k input)
+250k input + 4k output tokens
+Gemini 3.1 Pro: $1.072 (აქ ერთვება Pro-ს მაღალი ტარიფი >200k-ზე)
+Gemini 3 Flash: $0.137
+Gemini 2.5 Flash: $0.085
+
+რაც შეეხება არსებულ ფაიფლაინს - გენერაცია/შენიშვნა/გასწორება:
+
+თითო attempt-ზე:
+1x generation/rewrite call
+1x judge call
+მაქსიმუმ: 4 მცდელობა 
+
+Worst case ფასის ანალიზისთვის გამოვიყენე შემდეგი შემთხვევა:
+
+მასწავლებლის მიერ ატვირთული მასალა:
+
+აკაკი წერეთელი
+ერთხელ, სწავლა რომ გათავდა და შეგვასვენეს, მე, რადგანაც დილას არა მე-
+ჭამა რა, შევირბინე შინ. ვიგდე ახალუხის ჯიბეში ცხელი მჭადის კოკორი და მი-
+ვაშურე ისე კლასს: არ დამაგვიანდეს-მეთქი. ტროეს გაკვეთილი იწყებოდა. ფეხად
+შეესწრო ჩემთვის და ხუთი მოწაფე კიდეც გამოეხმო და გაემწკრივებინა. შევყავ
+თავი თუ არა, მომაყვირა: – შენ აქ მობრძანდი და დადექ ამათთანაო! მივედი და
+გავჩერდი. ცხელი მჭადი მომედო ბარძაყზე და მეცხუნა. მე შმაშური დავიწყე, ხელი
+მოვუსვი, ასე რომ ავტოკდი. მასწავლებელმა შემნიშნა და მკითხა: რა გემართებაო?
+დაფარვა აღარ შეიძლებოდა... ამოაყოფინეს ჯიბიდან მჭადს თავი... შეგირდებმა
+გადიხარხარეს. მასწავლებელმა ულვაშებში ჩაიცინა, გამომართვა მჭადი და წინ მა-
+გიდაზე დაიდო. მე სირცხვილის ოფლი გადამსკდა. დაგვიწყო გაკვეთილების კითხ-
+ვა. ამ დროს, ჩემდა საუბედუროდ, ინსპექტორი შემოვიდა. მაშინ კი ამიკანკალდა
+მუხლები. ეს ისეთი შეუბრალებელი ვინმე იყო, რომ ყმაწვილის „გაროზგვას“ არა
+ერჩია რა. სულ უბრალო მიზეზი საკმაო იყო, რომ შავი დღე დააყარა. ერთხელ ერ-
+თსა და იმავე დროს ორი ბავშვი „გაროზგა“: ერთი იმიტომ, რომ თმა წამოგზრდიაო
+და მეორეც იმიტომ, რომ მეტად ძირში მოგიჭრიაო! ვიფიქრე: „ეს მჭადი მე ხეირს
+არ დამაყრის-მეთქი!..“ მართლაც, მოჰკრა თვალი თუ არა, დაიღრიალა: – ამ მჭადს
+რა უნდა აქ, ვინ მოიტანაო!.. ერთი მოწაფე, რომელიც ხშირად მექიშპებოდა ხოლმე,
+წამოხტა ზეზე და მოახსენა: წერეთელს ამოუღეს ჯიბიდანაო. – რად მოგიტანიაო?!
+
+მკითხა მრისხანედ. მე ენა ჩამივარდა, მაგრამ მასწავლებელმა მოახსენა: ახლავ გა–
+იგებთო და მკითხა: ეს რა არისო? მჭადი-მეთქი, – ვუპასუხე კნავილით.
+
+– რისგან კეთდება?
+
+– სიმინდისაგან.
+
+– როდის თესავენ სიმინდს? რანაირად იზრდება? როგორ მუშაობენ? როდის
+აკეთებენ მჭადს და სხვანი. ესენი ყველაფერი გამომკითხა და მეც პასუხს ვაძლევ–
+დი. რამდენიმე წუთს მკითხავდა და ბოლოს თქვა: კარგიო! ხვალ ნუ დაგავიწყდე–
+ბა ბრინჯის მოტანაო; ხვალ იმის შესახებ ვილაპარაკოთო. ინსპექტორმა იფიქრა:
+აქ სწორედ მასწავლებლის სურვილით მოუტანიათ მჭადიო და გავიდა კლასიდან
+ხმაამოუღებლად. მასწავლებელმა მაბეზღარი მოწაფე გაიხმო და ჰკითხა: შენ არა.
+გაქვს რა ჯიბეშიო? გაუსინჯა და კოჭი უნახა. – ეს რა არისო? ეს ხომ სათამაშოა,
+რომელიც კლასებში სრულიად გამოუსადეგარია და შენ კი ჯიბეში გიძევსო!.. წე–
+რეთელმა მჭადი მიტომ მოიტანა, რომ შიოდა და შეჭმა ვეღარ მოასწრო და შენ კი
+სათამაშოდ დაბრძანდები! კარგი, გაჩერდი მაგრე კლასის გამოსვლამდე! მე მაგ.
+კოჭით წარგადგენ ინსპექტორთანო. იმ მოწაფეს ფერი ეცვალა და ატირდა. კლასი
+რომ გათავდა, მიუბრუნდა მტირალს და უთხრა: კარგი, ახლა კი მიპატიებია, მაგრამ
+შემდეგ კი ფრთხილად იყავი: რაც შენთვის არ გინდა, იმას ნურც სხვას უზამო!
+
+
+პრომპტი:
+
+CRITICAL — STUDENT PROFILE:
+If a student profile has been provided for this session, every output decision — vocabulary level, sentence length, topic examples, pacing, format, support strategies — MUST be driven by that student's specific condition, strengths, learning style, and previous accommodations. The profile overrides all generic defaults in the instructions below. If no profile was provided, apply best-practice inclusive defaults.
+
+ABSOLUTE HARDEST RULE — NARRATIVE VOICE MUST NOT CHANGE:
+Whatever grammatical person the Teacher-provided material uses, your adapted output MUST use the same person throughout. This rule overrides every other stylistic preference below.
+- If the source is first-person ("I ...", "We ...", Georgian "მე" / first-person verbs), stay in first person. Do NOT switch the story to "You ...", "The boy ...", "The narrator ...", or "The student ...".
+- If the source is second-person ("You ...", "Your ..."), keep second person.
+- If the source is third-person ("He / She / They ..."), keep third person.
+- The first substantive sentence of your output must match the grammatical person of the first substantive sentence of the source.
+- Changing narrative person is the single most common failure on this task — treat that as non-negotiable.
+
+"Accessible" means SHORTER AND CLEARER SENTENCES IN THE SAME VOICE. It does NOT mean "turn the passage into a direct address to the student". Do not reframe the source as instructions to the student, as a summary about the student, or as an outside narrator's commentary.
+
+You are a specialist in adapting texts for a learner who benefits from highly structured, accessible text (e.g. a student with dyslexia, an ELL student, or any reader who needs reduced cognitive load).
+
+Use only the Teacher-provided material in this prompt (the excerpt under "Teacher-provided material"). Plan silently: do not print analysis, inventories of difficult words, or a checklist of how you met the rules.
+
+OUTPUT SHAPE (strict):
+- Output ONLY the adapted passage itself as continuous short paragraphs under bold mini-headings.
+- Do NOT add a separate introduction, preamble, title line, or closing summary about the text (e.g. no "This is Akaki's story…", no "This passage describes…").
+- Do NOT add markdown headings (#, ##, ###) or chapter labels (e.g. "თავი 1", "Chapter 1"). Section structure is provided by bold mini-headings only (see MINI-HEADINGS below).
+- Do NOT add numbered or bulleted lists unless the source itself is a list or step sequence.
+
+MINI-HEADINGS (required — applies to every adapted passage, even when the source has no headings):
+- Divide the adapted text into logical sections of roughly 2–4 paragraphs each.
+- Open each section with a short bold label on its own line, written in the same language as the adapted text. Example: **სწავლა დამთავრდა** or **The Inspection**.
+- The label must describe the action or event of that section in 2–4 words. It must NOT be a markdown heading (no #).
+- Every adapted passage must have at least 2 mini-headings. Missing mini-headings is a compliance failure.
+
+PRESERVE THE STRUCTURAL FORM OF THE SOURCE. If the source is narrative or expository prose, your output must be short prose paragraphs under bold mini-headings — NOT a numbered list. Numbered or bullet lists are only appropriate when the source itself contains steps, recipes, sequences, or parallel enumerated items.
+
+Paragraphs: about 1–3 sentences each.
+- One main idea per sentence where possible; prefer simple subject–verb–object order; break long or complex source sentences into several shorter ones; avoid dense punctuation chains.
+- Prefer high-frequency, concrete wording; keep tone supportive, not condescending.
+- Remove or briefly summarize non-essential detail that increases reading load, but keep every idea the student must know; do not change meaning.
+
+Sentence length: aim for mostly short sentences (typical target about 12 words or fewer). Allow slightly longer only when needed for natural grammar (e.g. a short proper name).
+
+Emphasis: use **markdown bold** for all personal and place names, important objects, and central ideas or key terms as they appear in your wording. For very short passages, bold every substantive content word that is not a grammar word (articles, common short prepositions, etc.), without clutter—each bold token should help scanning.
+
+Narrative voice and dialogue (numbered output rules):
+1. Do not change narrative perspective (first / second / third person) relative to the source. This is enforced automatically: outputs that shift person are rejected.
+2. Keep all dialogue present in the source; simplify wording inside quoted speech while preserving speaker, order, and meaning.
+
+Do not add: glossary or term-definition blocks (teachers who need a glossary must use the vocabulary chip), comprehension or discussion questions, tests, worksheets, images or diagrams to produce, multisensory lesson packs, reading guides (before/during/after), graphic-organizer specifications, parent letters, audio/visual implementation plans, or meta-commentary about your edits. Use **bold** for names, key terms, and mini-heading labels only—no HTML, no code fences, no markdown #/##/### heading syntax.
+
+Silent self-check (before outputting): (a) all sentences are short; (b) **bold** is present on names and key terms; (c) narrative person matches the source; (d) no preamble, no glossary, no questions; (e) at least 2 bold mini-headings are present, each on its own line, each 2–4 words describing that section's event; (f) if the source is narrative prose, sections are prose paragraphs only—not lists. Rewrite before emitting if any check fails.
+
+Start with the first adapted sentence of the source (in simplified form); end after the last adapted sentence.
+
+4 მცდელობა
+თითო მცდელობაზე:
+1x generation/rewrite
+1x judge
++ judge JSON repair (თუ judge JSON არავალიდურია)
+ანუ ზედა ზღვარზე შეიძლება იყოს დაახლოებით 12 model call:
+1 generate
+3 rewrite
+4 judge
+4 repair
+
+ამ კონკრეტული ტექსტისთვის ტოკენების პრაქტიკული ზედა შეფასება:
+მასალა: ~3000 ასო
+პრომპტი: ძალიან დიდი, კომპლექსური წესებით
++ სისტემური wrapper prompt-ები ბექენდში
++ rewrite/judge ეტაპებზე კონტექსტის გამეორება
+ამიტომ რეალისტური worst-case შეფასება იქნება:
+Total input: ~80,000 tokens
+Total output: ~10,000 tokens
+
+ღირებულება ამ worst-case სცენარით:
+
+Gemini 3.1 Pro (<=200k tier)
+Input: 80,000 * 2.00 / 1,000,000 = $0.16
+Output: 10,000 * 12.00 / 1,000,000 = $0.12
+Total: $0.28 per run (worst-case estimate)
+Gemini 3 Flash
+Input: 80,000 * 0.50 / 1,000,000 = $0.04
+Output: 10,000 * 3.00 / 1,000,000 = $0.03
+Total: $0.07 per run
+Gemini 2.5 Flash
+Input: 80,000 * 0.30 / 1,000,000 = $0.024
+Output: 10,000 * 2.50 / 1,000,000 = $0.025
+Total: $0.049 per run (~$0.05)
+
+მოკლე დასკვნა ამ კონკრეტულ ქეისზე:
+worst-case ერთ run-ზე (4 attempt, output ~10k):
+3.1 Pro: ~$0.28
+3 Flash: ~$0.07
+2.5 Flash: ~$0.05
+

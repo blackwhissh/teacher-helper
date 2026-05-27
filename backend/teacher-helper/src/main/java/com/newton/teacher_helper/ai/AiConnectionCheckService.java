@@ -3,6 +3,7 @@ package com.newton.teacher_helper.ai;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,8 @@ public class AiConnectionCheckService {
     private final boolean enabled;
     private final String userPrompt;
     private final long timeoutMs;
+    private final String analysisModel;
+    private final String translationModel;
 
     private final AtomicReference<AiConnectionCheckResult> lastResult =
             new AtomicReference<>(AiConnectionCheckResult.unknown());
@@ -38,12 +41,16 @@ public class AiConnectionCheckService {
             ChatClient.Builder chatClientBuilder,
             @Value("${app.ai.connection-check.enabled:true}") boolean enabled,
             @Value("${app.ai.connection-check.user-prompt:Connection check. Reply with OK only.}") String userPrompt,
-            @Value("${app.ai.connection-check.timeout-ms:8000}") long timeoutMs
+            @Value("${app.ai.connection-check.timeout-ms:8000}") long timeoutMs,
+            @Value("${app.ai.models.analysis:gemini-3.1-pro-preview}") String analysisModel,
+            @Value("${app.ai.models.translation:gemini-2.5-flash}") String translationModel
     ) {
         this.chatClient = chatClientBuilder.build();
         this.enabled = enabled;
         this.userPrompt = userPrompt;
         this.timeoutMs = Math.max(0L, timeoutMs);
+        this.analysisModel = safeModel(analysisModel);
+        this.translationModel = safeModel(translationModel);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -55,16 +62,12 @@ public class AiConnectionCheckService {
 
         // Run once at startup so every "app run" gets a fresh connectivity signal.
         try {
-            AiConnectionCheckResult result = checkOnce();
-            lastResult.set(result);
+            AiConnectionCheckResult analysisResult = checkOnce(analysisModel);
+            lastResult.set(analysisResult);
+            logResult("analysis", analysisModel, analysisResult);
 
-            if (result.up()) {
-                log.info("AI connection check OK. checkedAt={} modelResponsePreview={}",
-                        result.checkedAt(), result.responsePreview());
-            } else {
-                log.warn("AI connection check FAILED. checkedAt={} errorType={} message={}",
-                        result.checkedAt(), result.errorType(), result.message());
-            }
+            AiConnectionCheckResult translationResult = checkOnce(translationModel);
+            logResult("translation", translationModel, translationResult);
         } catch (Exception ex) {
             // Extremely defensive: don't block app startup.
             lastResult.set(AiConnectionCheckResult.down(ex.getClass().getSimpleName(), safeMessage(ex)));
@@ -77,10 +80,13 @@ public class AiConnectionCheckService {
         return lastResult.get();
     }
 
-    AiConnectionCheckResult checkOnce() {
+    AiConnectionCheckResult checkOnce(String model) {
         Callable<String> call = () ->
                 chatClient
                         .prompt()
+                        .options(VertexAiGeminiChatOptions.builder()
+                                .model(model)
+                                .build())
                         .system("Reply only with OK (no punctuation).")
                         .user(userPrompt)
                         .call()
@@ -101,6 +107,16 @@ public class AiConnectionCheckService {
             log.debug("AI connection check: response didn't contain 'ok'. responsePreview={}", preview);
         }
         return AiConnectionCheckResult.up(preview);
+    }
+
+    private void logResult(String checkType, String model, AiConnectionCheckResult result) {
+        if (result.up()) {
+            log.info("AI connection check OK. checkType={} model={} checkedAt={} modelResponsePreview={}",
+                    checkType, model, result.checkedAt(), result.responsePreview());
+        } else {
+            log.warn("AI connection check FAILED. checkType={} model={} checkedAt={} errorType={} message={}",
+                    checkType, model, result.checkedAt(), result.errorType(), result.message());
+        }
     }
 
     private String executeWithTimeout(Callable<String> call) throws TimeoutException {
@@ -154,6 +170,13 @@ public class AiConnectionCheckService {
             return trimmed;
         }
         return trimmed.substring(0, maxLen) + "...";
+    }
+
+    private static String safeModel(String value) {
+        if (value == null || value.isBlank()) {
+            return "gemini-3.1-pro-preview";
+        }
+        return value.trim();
     }
 
     public record AiConnectionCheckResult(
