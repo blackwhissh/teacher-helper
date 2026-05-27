@@ -32,7 +32,9 @@ class AdaptationServicePromptQualityTest {
                 mock(CustomPromptAgentOrchestrator.class),
                 3,
                 0,
-                16000
+                16000,
+                "gemini-3.1-pro-preview",
+                "gemini-2.5-flash"
         );
 
         UnitPlan unitPlan = new UnitPlan();
