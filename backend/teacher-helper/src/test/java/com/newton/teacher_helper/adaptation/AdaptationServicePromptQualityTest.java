@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedActivity;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedAssessment;
 import com.newton.teacher_helper.adaptation.customprompt.CustomPromptAgentOrchestrator;
+import com.newton.teacher_helper.ai.AiModelService;
 import com.newton.teacher_helper.student.StudentProfile;
 import com.newton.teacher_helper.student.StudentProfileRepository;
 import com.newton.teacher_helper.unit.UnitPlan;
@@ -30,11 +31,10 @@ class AdaptationServicePromptQualityTest {
                 mock(AdaptedUnitPlanRepository.class),
                 mock(StudentProfileRepository.class),
                 mock(CustomPromptAgentOrchestrator.class),
+                mock(AiModelService.class),
                 3,
                 0,
-                16000,
-                "gemini-3.1-pro-preview",
-                "gemini-2.5-flash"
+                16000
         );
 
         UnitPlan unitPlan = new UnitPlan();

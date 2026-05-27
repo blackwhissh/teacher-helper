@@ -53,6 +53,8 @@ jobs:
           npm ci
           npm run build
 
+  # VM setup (SSH key, git remote, repo ownership, sudo deploy): deploy/vm/configure-deploy-access.sh
+  # See DEPLOY_GCP_VM.md and /etc/teacher-helper/github-actions-setup.txt on the VM.
   deploy:
     runs-on: ubuntu-latest
     needs: build_test

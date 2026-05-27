@@ -21,6 +21,18 @@ if [[ ! -d "${SRC_DIR}/frontend" ]]; then
   exit 1
 fi
 
+CONFIGURE_SCRIPT="${SRC_DIR}/deploy/vm/configure-deploy-access.sh"
+if [[ -f "${CONFIGURE_SCRIPT}" ]]; then
+  APP_USER="${APP_USER:-appuser}"
+  if [[ -f /etc/systemd/system/${SERVICE_NAME}.service ]]; then
+    APP_USER="$(grep -E '^User=' /etc/systemd/system/${SERVICE_NAME}.service | head -n 1 | cut -d= -f2 || echo "${APP_USER}")"
+  fi
+  APP_GROUP="${APP_GROUP:-${APP_USER}}"
+  echo "Ensuring deploy/git access for ${APP_USER}..."
+  GITHUB_REPO="${GITHUB_REPO:-}" SRC_DIR="${SRC_DIR}" APP_USER="${APP_USER}" APP_GROUP="${APP_GROUP}" \
+    bash "${CONFIGURE_SCRIPT}"
+fi
+
 echo "Building backend..."
 pushd "${SRC_DIR}/backend/teacher-helper" >/dev/null
 mvn -B clean package -DskipTests

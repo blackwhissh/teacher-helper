@@ -24,7 +24,9 @@ class AdaptationPdfServiceTest {
                 null,
                 null,
                 "corr-test",
-                "strict-v2"
+                "strict-v2",
+                "gemini-2.5-flash",
+                "translation"
         );
 
         byte[] pdf = service.generateCustomPromptPdf(response);

@@ -32,7 +32,7 @@ spring:
     vertex:
       ai:
         gemini:
-          project-id: ${VERTEX_PROJECT_ID:teacher-helper-487109}
+          project-id: ${VERTEX_PROJECT_ID:techer-helper}
           location: ${VERTEX_LOCATION:europe-southwest1}
           # Keep empty to use ADC by default (recommended on GCP VMs).
           credentials-uri: ${VERTEX_CREDENTIALS_URI:}
@@ -77,6 +77,14 @@ app:
       # Set in /etc/teacher-helper/teacher-helper.env (AI_MODEL_* or APP_AI_MODELS_*).
       analysis: ${AI_MODEL_ANALYSIS:${APP_AI_MODELS_ANALYSIS:gemini-3.1-pro-preview}}
       translation: ${AI_MODEL_TRANSLATION:${APP_AI_MODELS_TRANSLATION:gemini-2.5-flash}}
+      available-analysis:
+        - gemini-3.1-pro-preview
+        - gemini-2.5-pro
+        - gemini-2.5-flash
+      available-translation:
+        - gemini-2.5-flash
+        - gemini-2.0-flash
+        - gemini-3.1-pro-preview
   adaptation:
     custom-prompt:
       strict-v2-enabled: ${STRICT_PROMPT_V2_ENABLED:true}

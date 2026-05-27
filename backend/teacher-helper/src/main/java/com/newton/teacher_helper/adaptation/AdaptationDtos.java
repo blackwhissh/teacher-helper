@@ -92,7 +92,9 @@ public final class AdaptationDtos {
             String creativityMode,
             @NotEmpty String material,
             @NotEmpty String taskPrompt,
-            String readyMadePromptId
+            String readyMadePromptId,
+            String analysisModel,
+            String translationModel
     ) {
     }
 
@@ -105,7 +107,9 @@ public final class AdaptationDtos {
             String errorMessage,
             CustomPromptVerificationReport verificationReport,
             String correlationId,
-            String promptVersion
+            String promptVersion,
+            String modelUsed,
+            String modelRole
     ) {
     }
 
@@ -223,7 +227,9 @@ public final class AdaptationDtos {
     public record AdaptInternalUnitRequest(
             @NotNull Long unitPlanId,
             @NotEmpty List<Long> studentProfileIds,
-            String preferredLanguage
+            String preferredLanguage,
+            String analysisModel,
+            String translationModel
     ) {
     }
 
@@ -265,7 +271,9 @@ public final class AdaptationDtos {
             List<AdaptedAssessment> adaptedAssessments,
             List<String> generalRecommendations,
             String errorMessage,
-            Instant createdAt
+            Instant createdAt,
+            String modelUsed,
+            String modelRole
     ) {
     }
 

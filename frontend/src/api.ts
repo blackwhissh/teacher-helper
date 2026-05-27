@@ -224,6 +224,8 @@ export interface AdaptInternalUnitRequest {
   unitPlanId: number
   studentProfileIds: number[]
   preferredLanguage?: string
+  analysisModel?: string | null
+  translationModel?: string | null
 }
 
 export interface CustomPromptRequest {
@@ -233,6 +235,8 @@ export interface CustomPromptRequest {
   material: string
   taskPrompt: string
   readyMadePromptId?: string | null
+  analysisModel?: string | null
+  translationModel?: string | null
 }
 
 export interface AdaptedActivity {
@@ -263,6 +267,8 @@ export interface AdaptedUnitPlanResponse {
   generalRecommendations: string[]
   errorMessage: string | null
   createdAt: string | null
+  modelUsed?: string | null
+  modelRole?: string | null
 }
 
 export interface AdaptInternalUnitResponse {
@@ -281,6 +287,8 @@ export interface CustomPromptResponse {
   verificationReport: CustomPromptVerificationReport | null
   correlationId?: string | null
   promptVersion?: string | null
+  modelUsed?: string | null
+  modelRole?: string | null
 }
 
 export interface CustomPromptVerificationReport {
@@ -464,5 +472,20 @@ export async function downloadAdaptationPdf(id: number): Promise<Blob> {
   const { data } = await api.get(`/api/adaptations/${id}/download-pdf`, {
     responseType: 'blob',
   })
+  return data
+}
+
+export interface AiModelProfile {
+  defaultModel: string
+  options: string[]
+}
+
+export interface AiModelsCatalog {
+  analysis: AiModelProfile
+  translation: AiModelProfile
+}
+
+export async function listAiModels(): Promise<AiModelsCatalog> {
+  const { data } = await api.get<AiModelsCatalog>('/api/ai/models')
   return data
 }

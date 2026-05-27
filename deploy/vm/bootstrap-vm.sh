@@ -51,19 +51,12 @@ END
 \$\$;
 SQL
 
-sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
-DO \$\$
-BEGIN
-   IF NOT EXISTS (SELECT FROM pg_database WHERE datname = '${DB_NAME}') THEN
-      CREATE DATABASE ${DB_NAME} OWNER ${DB_USER};
-   END IF;
-END
-\$\$;
-SQL
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${DB_NAME}'" | grep -q 1; then
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${DB_NAME} OWNER ${DB_USER};"
+fi
 
-sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
-GRANT ALL PRIVILEGES ON DATABASE ${DB_NAME} TO ${DB_USER};
-SQL
+sudo -u postgres psql -v ON_ERROR_STOP=1 -c "GRANT ALL PRIVILEGES ON DATABASE ${DB_NAME} TO ${DB_USER};"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER ROLE ${DB_USER} WITH PASSWORD '${DB_PASSWORD}';"
 
 echo "Restricting PostgreSQL to localhost..."
 PG_CONF="$(sudo -u postgres psql -t -P format=unaligned -c 'SHOW config_file;')"
@@ -79,8 +72,21 @@ ufw allow OpenSSH || true
 ufw allow 'Nginx Full' || true
 ufw --force enable || true
 
+SRC_DIR="${SRC_DIR:-/opt/teacher-helper}"
+if [[ -f "${SRC_DIR}/deploy/vm/configure-deploy-access.sh" ]]; then
+  echo "Configuring git/CI deploy access..."
+  GITHUB_REPO="${GITHUB_REPO:-}" SRC_DIR="${SRC_DIR}" APP_USER="${APP_USER}" APP_GROUP="${APP_GROUP}" \
+    bash "${SRC_DIR}/deploy/vm/configure-deploy-access.sh"
+fi
+
+if [[ -f "${SRC_DIR}/deploy/vm/install-app-service.sh" ]]; then
+  echo "Installing systemd and nginx..."
+  SRC_DIR="${SRC_DIR}" APP_USER="${APP_USER}" APP_GROUP="${APP_GROUP}" \
+    bash "${SRC_DIR}/deploy/vm/install-app-service.sh"
+fi
+
 echo "Bootstrap complete."
 echo "Next steps:"
-echo "1) Copy /opt/teacher-helper/deploy/vm/teacher-helper.env.example to /etc/teacher-helper/teacher-helper.env"
-echo "2) Install systemd and nginx configs from deploy/vm/"
-echo "3) Run deploy script: sudo bash /opt/teacher-helper/deploy/vm/deploy-on-vm.sh"
+echo "1) Copy ${SRC_DIR}/deploy/vm/teacher-helper.env.example to /etc/teacher-helper/teacher-helper.env and edit secrets"
+echo "2) Follow /etc/teacher-helper/github-actions-setup.txt for GitHub Deploy key + Actions secrets"
+echo "3) Run deploy script: sudo bash ${SRC_DIR}/deploy/vm/deploy-on-vm.sh"

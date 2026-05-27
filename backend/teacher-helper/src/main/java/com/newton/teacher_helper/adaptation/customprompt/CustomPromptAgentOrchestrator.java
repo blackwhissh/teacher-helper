@@ -111,6 +111,34 @@ public class CustomPromptAgentOrchestrator {
             int maxRetries,
             String readyMadePromptId
     ) {
+        return generateWithHardGate(
+                profile,
+                preferredLanguageNormalized,
+                creativityMode,
+                material,
+                taskPrompt,
+                userPrompt,
+                generationSystemPrompt,
+                correlationId,
+                maxRetries,
+                readyMadePromptId,
+                null
+        );
+    }
+
+    public HardGateResult generateWithHardGate(
+            StudentProfile profile,
+            String preferredLanguageNormalized,
+            String creativityMode,
+            String material,
+            String taskPrompt,
+            String userPrompt,
+            String generationSystemPrompt,
+            String correlationId,
+            int maxRetries,
+            String readyMadePromptId,
+            String resolvedModelId
+    ) {
         // maxRetries=3 => up to 4 attempts. Attempt 1 is fresh generation; after repeated deterministic
         // failures (same gate, e.g. POV) we switch to rewriteCandidate so the model edits PriorCandidate
         // instead of re-generating from scratch (which often repeats the same mistake).
@@ -131,11 +159,12 @@ public class CustomPromptAgentOrchestrator {
 
         String generationSeed = userPrompt;
         boolean lastFailureDeterministicOnly = false;
+        String modelId = resolveModelId(resolvedModelId, preferredLanguageNormalized);
 
         VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(
                 creativityMode,
                 readyMadePromptId,
-                preferredLanguageNormalized
+                modelId
         );
         for (int attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex++) {
             int attemptNumber = attemptIndex + 1;
@@ -235,7 +264,8 @@ public class CustomPromptAgentOrchestrator {
                         taskPrompt,
                         userPrompt,
                         profile,
-                        readyMadePromptId
+                        readyMadePromptId,
+                        modelId
                 );
                 judgeResult = normalizeJudgeResult(judgeResult);
                 log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
@@ -444,7 +474,8 @@ public class CustomPromptAgentOrchestrator {
             String taskPrompt,
             String fullUserPromptContext,
             StudentProfile profile,
-            String readyMadePromptId
+            String readyMadePromptId,
+            String modelId
     ) {
         boolean hasProfile = profile != null;
         String pCond = hasProfile ? safeString(profile.getPrimaryCondition()) : "(not provided)";
@@ -543,7 +574,7 @@ public class CustomPromptAgentOrchestrator {
 
         String response = chatClient
                 .prompt()
-                .options(judgeVerificationOptions(preferredLanguageNormalized))
+                .options(judgeVerificationOptions(modelId))
                 .system(judgeSystem)
                 .user(judgeUser)
                 .call()
@@ -575,7 +606,7 @@ public class CustomPromptAgentOrchestrator {
 
         String repaired = chatClient
                 .prompt()
-                .options(judgeVerificationOptions(preferredLanguageNormalized))
+                .options(judgeVerificationOptions(modelId))
                 .system(repairSystem)
                 .user(repairUser)
                 .call()
@@ -725,7 +756,7 @@ public class CustomPromptAgentOrchestrator {
     private VertexAiGeminiChatOptions generationOptionsForMode(
             String creativityMode,
             String readyMadePromptId,
-            String preferredLanguageNormalized
+            String modelId
     ) {
         String mode = safeString(creativityMode).toLowerCase(Locale.ROOT);
         double temperature;
@@ -751,7 +782,7 @@ public class CustomPromptAgentOrchestrator {
             topP = Math.min(topP, 0.82);
         }
         return VertexAiGeminiChatOptions.builder()
-                .model(resolveModelForLanguage(preferredLanguageNormalized))
+                .model(modelId)
                 .temperature(temperature)
                 .topP(topP)
                 .build();
@@ -877,17 +908,18 @@ public class CustomPromptAgentOrchestrator {
     /**
      * Deterministic sampling for judge + JSON repair; independent of creativity mode.
      */
-    private VertexAiGeminiChatOptions judgeVerificationOptions(String preferredLanguageNormalized) {
+    private VertexAiGeminiChatOptions judgeVerificationOptions(String modelId) {
         return VertexAiGeminiChatOptions.builder()
-                .model(resolveModelForLanguage(preferredLanguageNormalized))
+                .model(modelId)
                 .temperature(0.1)
                 .topP(0.85)
                 .build();
     }
 
-    private String resolveModelForLanguage(String preferredLanguageNormalized) {
-        if ("KA".equalsIgnoreCase(safeString(preferredLanguageNormalized))) {
-            return translationModel.isBlank() ? "gemini-2.5-flash" : translationModel;
+    private String resolveModelId(String resolvedModelId, String preferredLanguageNormalized) {
+        String explicit = safeString(resolvedModelId);
+        if (!explicit.isBlank()) {
+            return explicit;
         }
         return analysisModel.isBlank() ? "gemini-3.1-pro-preview" : analysisModel;
     }

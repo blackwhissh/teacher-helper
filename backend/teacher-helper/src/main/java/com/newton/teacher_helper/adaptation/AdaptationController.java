@@ -88,7 +88,9 @@ public class AdaptationController {
                 request.creativityMode(),
                 request.material(),
                 request.taskPrompt(),
-                request.readyMadePromptId()
+                request.readyMadePromptId(),
+                request.analysisModel(),
+                request.translationModel()
         );
         customPromptFeedbackService.recordPromptRun(currentUser.getId(), request, body);
 
@@ -121,6 +123,8 @@ public class AdaptationController {
                 request.preferredLanguage(),
                 request.taskPrompt(),
                 request.generatedContent(),
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -226,7 +230,14 @@ public class AdaptationController {
         }
 
         List<AdaptedUnitPlanResponse> adaptations = profiles.stream()
-                .map(profile -> adaptationService.adaptForStudent(currentUser, unit, profile, request.preferredLanguage()))
+                .map(profile -> adaptationService.adaptForStudent(
+                        currentUser,
+                        unit,
+                        profile,
+                        request.preferredLanguage(),
+                        request.analysisModel(),
+                        request.translationModel()
+                ))
                 .toList();
 
         AdaptInternalUnitResponse body = new AdaptInternalUnitResponse(

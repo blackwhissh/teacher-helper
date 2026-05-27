@@ -8,6 +8,8 @@ import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedAssessment;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedUnitPlanResponse;
 import com.newton.teacher_helper.adaptation.customprompt.CustomPromptAgentOrchestrator;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
+import com.newton.teacher_helper.ai.AiModelDtos.ResolvedModel;
+import com.newton.teacher_helper.ai.AiModelService;
 import com.newton.teacher_helper.student.StudentProfile;
 import com.newton.teacher_helper.student.StudentProfileRepository;
 import com.newton.teacher_helper.unit.UnitPlan;
@@ -44,11 +46,10 @@ public class AdaptationService {
     private final AdaptedUnitPlanRepository adaptedUnitPlanRepository;
     private final StudentProfileRepository studentProfileRepository;
     private final CustomPromptAgentOrchestrator customPromptAgentOrchestrator;
+    private final AiModelService aiModelService;
     private final int customPromptMaxRetries;
     private final long customPromptCacheTtlMs;
     private final int customPromptMaterialMaxChars;
-    private final String analysisModel;
-    private final String translationModel;
     private final Map<String, CachedCustomPromptResult> customPromptCache = new ConcurrentHashMap<>();
 
     public AdaptationService(ChatClient.Builder chatClientBuilder,
@@ -56,31 +57,39 @@ public class AdaptationService {
                              AdaptedUnitPlanRepository adaptedUnitPlanRepository,
                              StudentProfileRepository studentProfileRepository,
                              CustomPromptAgentOrchestrator customPromptAgentOrchestrator,
+                             AiModelService aiModelService,
                              @Value("${teacher-helper.custom-prompt.max-retries:3}") int customPromptMaxRetries,
                              @Value("${teacher-helper.custom-prompt.cache-ttl-ms:0}") long customPromptCacheTtlMs,
-                             @Value("${teacher-helper.custom-prompt.material-max-chars:16000}") int customPromptMaterialMaxChars,
-                             @Value("${app.ai.models.analysis:gemini-3.1-pro-preview}") String analysisModel,
-                             @Value("${app.ai.models.translation:gemini-2.5-flash}") String translationModel) {
+                             @Value("${teacher-helper.custom-prompt.material-max-chars:16000}") int customPromptMaterialMaxChars) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
         this.adaptedUnitPlanRepository = adaptedUnitPlanRepository;
         this.studentProfileRepository = studentProfileRepository;
         this.customPromptAgentOrchestrator = customPromptAgentOrchestrator;
+        this.aiModelService = aiModelService;
         this.customPromptMaxRetries = Math.max(0, customPromptMaxRetries);
         this.customPromptCacheTtlMs = Math.max(0L, customPromptCacheTtlMs);
         this.customPromptMaterialMaxChars = Math.max(1024, customPromptMaterialMaxChars);
-        this.analysisModel = safeString(analysisModel);
-        this.translationModel = safeString(translationModel);
     }
 
     public AdaptedUnitPlanResponse adaptForStudent(User user, UnitPlan unit, StudentProfile profile, String preferredLanguage) {
+        return adaptForStudent(user, unit, profile, preferredLanguage, null, null);
+    }
+
+    public AdaptedUnitPlanResponse adaptForStudent(User user,
+                                                   UnitPlan unit,
+                                                   StudentProfile profile,
+                                                   String preferredLanguage,
+                                                   String analysisModel,
+                                                   String translationModel) {
         String normalizedLanguage = normalizeLanguage(preferredLanguage, profile.getPreferredLanguage());
+        ResolvedModel resolvedModel = aiModelService.resolveModel(false, analysisModel, translationModel);
         String prompt = buildPrompt(unit, profile, normalizedLanguage);
 
         try {
             String response = chatClient.prompt()
                     .options(VertexAiGeminiChatOptions.builder()
-                            .model(resolveModelForLanguage(normalizedLanguage))
+                            .model(resolvedModel.modelId())
                             .build())
                     .system("""
                             You are an expert in inclusive education and IB curriculum design.
@@ -114,7 +123,7 @@ public class AdaptationService {
 
             ParsedAdaptation parsed = parseModelResponse(response);
             AdaptedUnitPlan saved = saveAdaptation(user.getId(), unit.getId(), profile.getId(), normalizedLanguage, parsed);
-            return mapEntityToResponse(saved, profile.getStudentName(), null);
+            return mapEntityToResponse(saved, profile.getStudentName(), null, resolvedModel);
         } catch (Exception ex) {
             log.error(
                     "Gemini adaptForStudent failed. unitId={}, profileId={}, teacherId={}, language={}, promptLength={}",
@@ -137,7 +146,9 @@ public class AdaptationService {
                     List.of(),
                     List.of(),
                     "Gemini generation failed: " + safeErrorMessage(ex),
-                    null
+                    null,
+                    resolvedModel.modelId(),
+                    resolvedModel.role()
             );
         }
     }
@@ -156,6 +167,26 @@ public class AdaptationService {
                                                 String material,
                                                 String taskPrompt,
                                                 String readyMadePromptId) {
+        return runCustomPrompt(
+                profile,
+                preferredLanguage,
+                creativityMode,
+                material,
+                taskPrompt,
+                readyMadePromptId,
+                null,
+                null
+        );
+    }
+
+    public CustomPromptResponse runCustomPrompt(StudentProfile profile,
+                                                String preferredLanguage,
+                                                String creativityMode,
+                                                String material,
+                                                String taskPrompt,
+                                                String readyMadePromptId,
+                                                String analysisModel,
+                                                String translationModel) {
         Instant start = Instant.now();
         String correlationId = UUID.randomUUID().toString();
         boolean hasProfile = profile != null;
@@ -180,6 +211,8 @@ public class AdaptationService {
                 - Your final teacher-facing OUTPUT must be entirely in English.
                 """;
         String normalizedCreativityMode = normalizeCreativityMode(creativityMode);
+        boolean requiresTranslation = aiModelService.taskRequiresTranslation(taskPrompt);
+        ResolvedModel resolvedModel = aiModelService.resolveModel(requiresTranslation, analysisModel, translationModel);
         String rawMaterial = safeString(material);
         String materialForOrchestrator;
         if (rawMaterial.length() > customPromptMaterialMaxChars) {
@@ -197,6 +230,7 @@ public class AdaptationService {
                 responseProfileId,
                 normalizedLanguage,
                 normalizedCreativityMode,
+                resolvedModel.modelId(),
                 materialForOrchestrator,
                 taskPrompt
         );
@@ -326,7 +360,8 @@ public class AdaptationService {
                     generationSystemPrompt,
                     correlationId,
                     customPromptMaxRetries,
-                    readyMadePromptId
+                    readyMadePromptId,
+                    resolvedModel.modelId()
             );
 
             if (gateResult.verificationReport().passed()) {
@@ -339,7 +374,9 @@ public class AdaptationService {
                         null,
                         gateResult.verificationReport(),
                         correlationId,
-                        "strict-v2"
+                        "strict-v2",
+                        resolvedModel.modelId(),
+                        resolvedModel.role()
                 );
                 writeCachedCustomPrompt(cacheKey, response);
                 log.info("customPrompt.completed correlationId={} passed=true attempts={} durationMs={}",
@@ -362,7 +399,9 @@ public class AdaptationService {
                     gateResult.errorMessage(),
                     gateResult.verificationReport(),
                     correlationId,
-                    "strict-v2"
+                    "strict-v2",
+                    resolvedModel.modelId(),
+                    resolvedModel.role()
             );
         } catch (Exception ex) {
             log.error(
@@ -384,7 +423,9 @@ public class AdaptationService {
                     "Gemini generation failed: " + safeErrorMessage(ex),
                     null,
                     correlationId,
-                    "strict-v2"
+                    "strict-v2",
+                    resolvedModel.modelId(),
+                    resolvedModel.role()
             );
         }
     }
@@ -438,7 +479,12 @@ public class AdaptationService {
         Map<Long, String> studentNamesById = studentProfileRepository.findByTeacherId(user.getId()).stream()
                 .collect(Collectors.toMap(StudentProfile::getId, StudentProfile::getStudentName));
         return adaptations.stream()
-                .map(adaptation -> mapEntityToResponse(adaptation, studentNamesById.get(adaptation.getStudentProfileId()), null))
+                .map(adaptation -> mapEntityToResponse(
+                        adaptation,
+                        studentNamesById.get(adaptation.getStudentProfileId()),
+                        null,
+                        null
+                ))
                 .toList();
     }
 
@@ -450,7 +496,7 @@ public class AdaptationService {
                             .filter(p -> p.getTeacherId().equals(user.getId()))
                             .map(StudentProfile::getStudentName)
                             .orElse(null);
-                    return mapEntityToResponse(adaptation, studentName, null);
+                    return mapEntityToResponse(adaptation, studentName, null, null);
                 });
     }
 
@@ -494,7 +540,12 @@ public class AdaptationService {
         return adaptedUnitPlanRepository.save(entity);
     }
 
-    private AdaptedUnitPlanResponse mapEntityToResponse(AdaptedUnitPlan entity, String studentName, String errorMessage) {
+    private AdaptedUnitPlanResponse mapEntityToResponse(AdaptedUnitPlan entity,
+                                                        String studentName,
+                                                        String errorMessage,
+                                                        ResolvedModel resolvedModel) {
+        String modelUsed = resolvedModel != null ? resolvedModel.modelId() : null;
+        String modelRole = resolvedModel != null ? resolvedModel.role() : null;
         return new AdaptedUnitPlanResponse(
                 entity.getId(),
                 entity.getUnitPlanId(),
@@ -507,7 +558,9 @@ public class AdaptationService {
                 deserializeAssessments(entity.getAdaptedAssessmentsJson()),
                 deserializeRecommendations(entity.getGeneralRecommendationsJson()),
                 errorMessage,
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                modelUsed,
+                modelRole
         );
     }
 
@@ -826,11 +879,13 @@ public class AdaptationService {
     private String buildCustomPromptCacheKey(Long profileId,
                                              String normalizedLanguage,
                                              String normalizedCreativityMode,
+                                             String modelId,
                                              String materialForOrchestrator,
                                              String taskPrompt) {
         return safeString(profileId == null ? "none" : String.valueOf(profileId))
                 + "|" + safeString(normalizedLanguage)
                 + "|" + safeString(normalizedCreativityMode)
+                + "|" + safeString(modelId)
                 + "|" + sha256Hex(safeString(materialForOrchestrator))
                 + "|" + sha256Hex(safeString(taskPrompt));
     }
@@ -854,13 +909,6 @@ public class AdaptationService {
             return "balanced";
         }
         return "strict";
-    }
-
-    private String resolveModelForLanguage(String normalizedLanguage) {
-        if ("KA".equalsIgnoreCase(safeString(normalizedLanguage))) {
-            return translationModel.isBlank() ? "gemini-2.5-flash" : translationModel;
-        }
-        return analysisModel.isBlank() ? "gemini-3.1-pro-preview" : analysisModel;
     }
 
     private record ParsedAdaptation(
