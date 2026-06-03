@@ -223,11 +223,22 @@ public final class CustomPromptDeterministicCompliance {
      * output or markdown headings, and DO NOT enforce narrative chapter-label rules.
      */
     private static void checkDyslexiaAdaptationExpository(String raw, String sanitized, List<PromptComplianceIssue> out) {
+        int minBoldRuns = expositoryMinBoldRuns(sanitized);
         int boldRuns = countBoldRuns(raw);
-        if (boldRuns < 3) {
+        if (boldRuns < minBoldRuns) {
             out.add(PromptComplianceIssue.of(
                     PromptFailureCategory.TASK_FIDELITY,
-                    "dyslexiaAdaptation (expository): expected at least 3 bold segments (**...**) on key terms; found " + boldRuns + "."
+                    "dyslexiaAdaptation (expository): expected at least " + minBoldRuns
+                            + " bold segments (**term** / **concept**) for scannable emphasis; found " + boldRuns + "."
+            ));
+        }
+        int minMiniHeadings = expositoryMinMiniHeadings(sanitized);
+        int boldOnlyLines = countBoldOnlyLines(raw);
+        if (boldOnlyLines < minMiniHeadings) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation (expository): expected at least " + minMiniHeadings
+                            + " topic mini-headings as bold-only lines (e.g. **Main idea** on its own line); found " + boldOnlyLines + "."
             ));
         }
         String first = firstNonEmptyLine(sanitized);
@@ -420,6 +431,53 @@ public final class CustomPromptDeterministicCompliance {
         int c = 0;
         while (m.find()) {
             c++;
+        }
+        return c;
+    }
+
+    /**
+     * Lines that contain only a single bold label (topic mini-heading), e.g. {@code **RAM**} or
+     * {@code **Primary memory types**} on its own line.
+     */
+    static int countBoldOnlyLines(String text) {
+        if (text == null || text.isBlank()) {
+            return 0;
+        }
+        int c = 0;
+        for (String line : text.split("\\R", -1)) {
+            if (line.strip().matches("^\\*\\*[^*\\n]{2,80}\\*\\*\\s*$")) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    /**
+     * Scales minimum bold count with passage length so short excerpts and long textbook sections
+     * both get appropriate scannable emphasis without subject-specific rules.
+     */
+    static int expositoryMinBoldRuns(String text) {
+        int nonEmptyLines = countNonEmptyLines(text);
+        return Math.max(6, Math.min(14, nonEmptyLines / 2));
+    }
+
+    /**
+     * At least two topic headings for normal passages; one is enough only for very short output.
+     */
+    static int expositoryMinMiniHeadings(String text) {
+        int nonEmptyLines = countNonEmptyLines(text);
+        return nonEmptyLines < 12 ? 1 : 2;
+    }
+
+    private static int countNonEmptyLines(String text) {
+        if (text == null || text.isBlank()) {
+            return 0;
+        }
+        int c = 0;
+        for (String line : text.split("\\R", -1)) {
+            if (!line.strip().isEmpty()) {
+                c++;
+            }
         }
         return c;
     }

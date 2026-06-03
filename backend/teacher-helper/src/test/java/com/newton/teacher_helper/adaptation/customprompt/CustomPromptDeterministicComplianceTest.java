@@ -241,6 +241,46 @@ class CustomPromptDeterministicComplianceTest {
     }
 
     @Test
+    void chipSpecific_dyslexiaExpository_flagsPlainSectionTitle() {
+        String raw = """
+                Primary Memory Types
+                RAM holds data. ROM stores BIOS.
+                **ROM**
+                ROM is non-volatile.
+                """;
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.chipSpecificIssues(
+                raw, raw, "dyslexiaAdaptation", "EXPOSITORY");
+        assertTrue(
+                issues.stream().anyMatch(s -> s.message().contains("mini-headings") || s.message().contains("bold segments")),
+                issues::toString
+        );
+    }
+
+    @Test
+    void expositoryMinBoldRuns_scalesWithLength() {
+        assertEquals(6, CustomPromptDeterministicCompliance.expositoryMinBoldRuns("short\n"));
+        String medium = "line\n".repeat(20);
+        assertEquals(10, CustomPromptDeterministicCompliance.expositoryMinBoldRuns(medium));
+    }
+
+    @Test
+    void chipSpecific_dyslexiaExpository_passesWithBoldHeadingsAndTerms() {
+        String raw = """
+                **Primary memory types**
+                **RAM** holds running programs. **RAM** is **volatile**.
+
+                **ROM**
+                **ROM** stores **BIOS** instructions. **ROM** is **non-volatile**.
+
+                **Cache memory**
+                **L1**, **L2**, and **L3** **cache** speed up the **CPU**. A **cache hit** is fast. A **cache miss** is slower.
+                """;
+        List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.chipSpecificIssues(
+                raw, raw, "dyslexiaAdaptation", "EXPOSITORY");
+        assertTrue(issues.isEmpty(), issues::toString);
+    }
+
+    @Test
     void chipSpecific_stepByStep_flagsWrongStepCount() {
         String sanitized = "1. Open your book.\n2. Read the paragraph.\n3. Circle two words.";
         List<PromptComplianceIssue> issues = CustomPromptDeterministicCompliance.chipSpecificIssues(sanitized, sanitized, "stepByStep");

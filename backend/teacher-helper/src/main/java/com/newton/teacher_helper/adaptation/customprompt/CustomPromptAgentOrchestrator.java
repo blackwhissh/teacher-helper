@@ -190,6 +190,7 @@ public class CustomPromptAgentOrchestrator {
 
         String generationSeed = userPrompt;
         boolean lastFailureDeterministicOnly = false;
+        boolean pendingBoldFormatRetry = false;
         String modelId = resolveModelId(resolvedModelId, preferredLanguageNormalized);
 
         VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(
@@ -205,13 +206,23 @@ public class CustomPromptAgentOrchestrator {
                 // with appended constraints. From the second deterministic failure onward: revision pass
                 // on the last candidate (surgical fix) instead of discarding and regenerating.
                 boolean freshGeneration = attemptIndex == 0
-                        || (lastFailureDeterministicOnly && deterministicFailureCount < 2);
+                        || (lastFailureDeterministicOnly && deterministicFailureCount < 2)
+                        || pendingBoldFormatRetry;
                 if (freshGeneration) {
                     String generationUserPrompt = generationSeed;
-                    if (lastFailureDeterministicOnly && attemptIndex > 0) {
-                        generationUserPrompt = generationSeed + "\n\nFix required before answering:\n"
-                                + "- Previous attempt failed deterministic constraints: " + joinIssues(deterministicIssues) + ".\n"
-                                + "- Output teacher-facing content only. No greetings, sign-offs, meta commentary, markdown code fences.\n";
+                    if (attemptIndex > 0 && (lastFailureDeterministicOnly || pendingBoldFormatRetry)) {
+                        StringBuilder fix = new StringBuilder("\n\nFix required before answering:\n");
+                        if (!deterministicIssues.isEmpty()) {
+                            fix.append("- Previous attempt failed deterministic constraints: ")
+                                    .append(joinIssues(deterministicIssues))
+                                    .append(".\n");
+                        }
+                        if (pendingBoldFormatRetry) {
+                            fix.append(boldFormattingRetryAppendix(resolvedMaterialType));
+                            pendingBoldFormatRetry = false;
+                        }
+                        fix.append("- Output teacher-facing content only. No greetings, sign-offs, meta commentary, markdown code fences.\n");
+                        generationUserPrompt = generationSeed + fix;
                     }
                     candidate = generateCandidate(generationSystemPrompt, generationUserPrompt, generationOptions);
                 } else {
@@ -345,6 +356,12 @@ public class CustomPromptAgentOrchestrator {
                             judgeFailureCount
                     );
                     return new HardGateResult(sanitizedCandidate, null, report);
+                }
+
+                if ("dyslexiaAdaptation".equals(safeString(readyMadePromptId).trim()) && judgeIssuesMentionBold(judgeIssues)) {
+                    generationSeed = userPrompt + boldFormattingRetryAppendix(resolvedMaterialType);
+                    pendingBoldFormatRetry = true;
+                    lastFailureDeterministicOnly = true;
                 }
 
                 if (attemptIndex == maxAttempts - 1) {
@@ -893,9 +910,10 @@ public class CustomPromptAgentOrchestrator {
                     case "EXPOSITORY" -> """
                             Chip-specific rubric (dyslexiaAdaptation — EXPOSITORY material: articles, textbook sections, definitions):
                             - Expected shape: short, scannable paragraphs under short TOPIC mini-headings. The source's own headings and short lists/tables MAY be kept; do NOT fail for retaining a heading or a short list that exists in the source.
+                            - Each topic mini-heading MUST be a bold-only line using markdown (e.g. **Main causes**), not an unformatted plain-text title on its own line.
                             - Do NOT enforce narrative person: expository text is often impersonal/passive, and an impersonal adaptation is correct.
                             - Flag if sentences are long and complex instead of short and scannable, or if paragraphs are dense blocks instead of chunked passages.
-                            - Flag if **bold** is not used on key terms and central ideas.
+                            - Flag if **bold** is not used on important terms, names, and central ideas drawn from the source (not just one or two bold words in a long passage).
                             - Flag if the candidate produces a vocabulary glossary or word-definitions list; that belongs to a separate chip.
                             """;
                     case "PROCEDURAL" -> """
@@ -992,6 +1010,38 @@ public class CustomPromptAgentOrchestrator {
             return explicit;
         }
         return analysisModel.isBlank() ? "gemini-3.1-pro-preview" : analysisModel;
+    }
+
+    private static boolean judgeIssuesMentionBold(List<String> issues) {
+        if (issues == null || issues.isEmpty()) {
+            return false;
+        }
+        for (String issue : issues) {
+            String lower = safeString(issue).toLowerCase(Locale.ROOT);
+            if (lower.contains("bold") || lower.contains("mini-heading")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String boldFormattingRetryAppendix(String materialType) {
+        String type = CustomPromptDeterministicCompliance.normalizeMaterialType(materialType);
+        return switch (type) {
+            case "EXPOSITORY" -> """
+                    - CRITICAL FORMAT: Every section label must be its own line as markdown bold only (e.g. **Main idea**), never a plain-text title without ** markers.
+                    - Bold each important term, name, date, and central idea from the source at first mention in your wording.
+                    - Do not use # markdown headings; use **topic** lines only.
+                    """;
+            case "PROCEDURAL" -> """
+                    - CRITICAL FORMAT: Bold the action verb and key object in each step (e.g. **Measure** 50 ml of **water**).
+                    - Phase labels must be bold-only lines (e.g. **Before you start**).
+                    """;
+            default -> """
+                    - CRITICAL FORMAT: Section mini-headings must be bold-only lines (e.g. **The Inspection**). Bold names and key terms (**Akaki**, **home**).
+                    - Preserve narrative person from the source.
+                    """;
+        };
     }
 }
 
