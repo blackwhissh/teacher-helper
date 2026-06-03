@@ -8,6 +8,7 @@ import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedAssessment;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedUnitPlanResponse;
 import com.newton.teacher_helper.adaptation.customprompt.CustomPromptAgentOrchestrator;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptVerificationReport;
 import com.newton.teacher_helper.ai.AiModelDtos.ResolvedModel;
 import com.newton.teacher_helper.ai.AiModelService;
 import com.newton.teacher_helper.student.StudentProfile;
@@ -187,6 +188,28 @@ public class AdaptationService {
                                                 String readyMadePromptId,
                                                 String analysisModel,
                                                 String translationModel) {
+        return runCustomPrompt(
+                profile,
+                preferredLanguage,
+                creativityMode,
+                material,
+                taskPrompt,
+                readyMadePromptId,
+                analysisModel,
+                translationModel,
+                null
+        );
+    }
+
+    public CustomPromptResponse runCustomPrompt(StudentProfile profile,
+                                                String preferredLanguage,
+                                                String creativityMode,
+                                                String material,
+                                                String taskPrompt,
+                                                String readyMadePromptId,
+                                                String analysisModel,
+                                                String translationModel,
+                                                String materialType) {
         Instant start = Instant.now();
         String correlationId = UUID.randomUUID().toString();
         boolean hasProfile = profile != null;
@@ -361,10 +384,15 @@ public class AdaptationService {
                     correlationId,
                     customPromptMaxRetries,
                     readyMadePromptId,
-                    resolvedModel.modelId()
+                    resolvedModel.modelId(),
+                    materialType
             );
 
             if (gateResult.verificationReport().passed()) {
+                CustomPromptVerificationReport verificationReport = verificationReportWithModel(
+                        gateResult.verificationReport(),
+                        resolvedModel
+                );
                 CustomPromptResponse response = new CustomPromptResponse(
                         responseProfileId,
                         responseStudentName,
@@ -372,7 +400,7 @@ public class AdaptationService {
                         safeString(taskPrompt),
                         safeString(gateResult.generatedContent()),
                         null,
-                        gateResult.verificationReport(),
+                        verificationReport,
                         correlationId,
                         "strict-v2",
                         resolvedModel.modelId(),
@@ -397,7 +425,7 @@ public class AdaptationService {
                     safeString(taskPrompt),
                     null,
                     gateResult.errorMessage(),
-                    gateResult.verificationReport(),
+                    verificationReportWithModel(gateResult.verificationReport(), resolvedModel),
                     correlationId,
                     "strict-v2",
                     resolvedModel.modelId(),
@@ -849,6 +877,16 @@ public class AdaptationService {
             return "";
         }
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private static CustomPromptVerificationReport verificationReportWithModel(
+            CustomPromptVerificationReport report,
+            ResolvedModel resolvedModel
+    ) {
+        if (report == null || resolvedModel == null) {
+            return report;
+        }
+        return report.withModelMetadata(resolvedModel.modelId(), resolvedModel.role());
     }
 
     private CustomPromptResponse readCachedCustomPrompt(String key) {

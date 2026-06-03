@@ -120,6 +120,7 @@ public final class CustomPromptDeterministicCompliance {
 
     /**
      * Per-chip structural validators. Runs only when {@code readyMadePromptId} maps to a known chip.
+     * Backward-compatible overload: defaults the material type to NARRATIVE.
      *
      * @param rawCandidate      the model output BEFORE asterisk stripping (needed for bold counts).
      * @param sanitizedCandidate the sanitized/stripped candidate used for other checks.
@@ -128,6 +129,23 @@ public final class CustomPromptDeterministicCompliance {
     public static List<PromptComplianceIssue> chipSpecificIssues(String rawCandidate,
                                                                  String sanitizedCandidate,
                                                                  String readyMadePromptId) {
+        return chipSpecificIssues(rawCandidate, sanitizedCandidate, readyMadePromptId, null);
+    }
+
+    /**
+     * Per-chip structural validators, aware of the teacher-selected material type for chips
+     * (currently {@code dyslexiaAdaptation}) whose correct output shape depends on whether the
+     * source is narrative, expository, or procedural text.
+     *
+     * @param rawCandidate      the model output BEFORE asterisk stripping (needed for bold counts).
+     * @param sanitizedCandidate the sanitized/stripped candidate used for other checks.
+     * @param readyMadePromptId the chip id, nullable.
+     * @param materialType      one of NARRATIVE / EXPOSITORY / PROCEDURAL (nullable -> NARRATIVE).
+     */
+    public static List<PromptComplianceIssue> chipSpecificIssues(String rawCandidate,
+                                                                 String sanitizedCandidate,
+                                                                 String readyMadePromptId,
+                                                                 String materialType) {
         List<PromptComplianceIssue> out = new ArrayList<>();
         if (readyMadePromptId == null || readyMadePromptId.isBlank()) {
             return out;
@@ -135,8 +153,15 @@ public final class CustomPromptDeterministicCompliance {
         String id = readyMadePromptId.trim();
         String raw = safeString(rawCandidate);
         String sanitized = safeString(sanitizedCandidate);
+        String type = normalizeMaterialType(materialType);
         switch (id) {
-            case "dyslexiaAdaptation" -> checkDyslexiaAdaptation(raw, sanitized, out);
+            case "dyslexiaAdaptation" -> {
+                switch (type) {
+                    case "EXPOSITORY" -> checkDyslexiaAdaptationExpository(raw, sanitized, out);
+                    case "PROCEDURAL" -> checkDyslexiaAdaptationProcedural(raw, sanitized, out);
+                    default -> checkDyslexiaAdaptation(raw, sanitized, out);
+                }
+            }
             case "vocabularyGlossary" -> checkVocabularyGlossary(sanitized, out);
             case "stepByStep" -> checkStepByStep(sanitized, out);
             case "alternativeAssessment" -> checkAlternativeAssessment(sanitized, out);
@@ -146,6 +171,18 @@ public final class CustomPromptDeterministicCompliance {
             }
         }
         return out;
+    }
+
+    /**
+     * Normalizes a nullable/free-form material type to one of NARRATIVE / EXPOSITORY / PROCEDURAL.
+     * Unknown or blank values fall back to NARRATIVE (the historical default).
+     */
+    public static String normalizeMaterialType(String materialType) {
+        String t = safeString(materialType).toUpperCase(Locale.ROOT);
+        return switch (t) {
+            case "EXPOSITORY", "PROCEDURAL" -> t;
+            default -> "NARRATIVE";
+        };
     }
 
     private static void checkDyslexiaAdaptation(String raw, String sanitized, List<PromptComplianceIssue> out) {
@@ -175,6 +212,77 @@ public final class CustomPromptDeterministicCompliance {
             ));
         }
         dyslexiaNoInventedHeadings(sanitized, out);
+    }
+
+    /**
+     * Expository variant of the accessible-reading chip (articles, textbook sections, definitions).
+     * <p>
+     * Unlike the narrative variant, expository source text may legitimately contain its own
+     * headings and short lists, and is often written in an impersonal/passive voice. We therefore:
+     * keep the "bold present" and "no leading glossary block" checks, but DO NOT reject numbered
+     * output or markdown headings, and DO NOT enforce narrative chapter-label rules.
+     */
+    private static void checkDyslexiaAdaptationExpository(String raw, String sanitized, List<PromptComplianceIssue> out) {
+        int boldRuns = countBoldRuns(raw);
+        if (boldRuns < 3) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation (expository): expected at least 3 bold segments (**...**) on key terms; found " + boldRuns + "."
+            ));
+        }
+        String first = firstNonEmptyLine(sanitized);
+        if (first != null && looksLikeGlossaryRow(first)) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation (expository): output begins with a glossary-style row; glossary belongs to the vocabulary chip."
+            ));
+        }
+    }
+
+    /**
+     * Procedural variant of the accessible-reading chip (lab steps, homework instructions, recipes,
+     * worksheets). Here a numbered/bulleted structure is the CORRECT output, so the rule is inverted:
+     * the output must remain a list, not be turned into flowing prose paragraphs.
+     */
+    private static void checkDyslexiaAdaptationProcedural(String raw, String sanitized, List<PromptComplianceIssue> out) {
+        int boldRuns = countBoldRuns(raw);
+        if (boldRuns < 3) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation (procedural): expected at least 3 bold segments (**...**) on action verbs/key objects; found " + boldRuns + "."
+            ));
+        }
+        if (isProseInsteadOfList(sanitized)) {
+            out.add(PromptComplianceIssue.of(
+                    PromptFailureCategory.TASK_FIDELITY,
+                    "dyslexiaAdaptation (procedural): instructions were turned into flowing prose. "
+                            + "Procedural material must stay a numbered or bulleted list with one short action per item."
+            ));
+        }
+    }
+
+    /**
+     * Returns true when the text reads as prose rather than a step list: it has enough content lines
+     * but fewer than 40% of them are list items (numbered or bulleted). Mirrors the guard used by
+     * {@link #isProseConvertedToList(String)} so very short outputs are not falsely flagged.
+     */
+    static boolean isProseInsteadOfList(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        int total = 0;
+        int listItems = 0;
+        for (String line : text.split("\\R", -1)) {
+            String t = line.strip();
+            if (t.isEmpty() || t.startsWith("#")) {
+                continue;
+            }
+            total++;
+            if (t.matches("^\\d{1,2}[\\.)]\\s+.*") || t.matches("^[-*•]\\s+.*")) {
+                listItems++;
+            }
+        }
+        return total >= 5 && (double) listItems / total < 0.40;
     }
 
     /**

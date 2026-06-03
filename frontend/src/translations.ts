@@ -242,6 +242,12 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptDyslexiaAdaptationTitle: 'Adapt text for accessible reading',
     promptDyslexiaAdaptationDescription:
       'IB differentiation + educational psychology: cut decoding and working-memory load while keeping meaning and narrative voice. Audience: any learner who benefits from structured, accessible text (dyslexia, ELL, or early readers). In: Teacher-provided material. Out: adapted passage divided into sections with short plain-bold mini-headings (2–5 words each, no # symbols); short paragraphs per section; mostly short sentences; lists only where the source is already a list or steps; **bold** names, key objects, and central ideas; narrative person unchanged from the source. Planning stays internal. Must not produce: glossary (use the vocabulary chip), question banks, tests, reading-guide scaffolds, organizer specs, multisensory packs, parent letters, or meta-explanation of edits.',
+    materialTypeLabel: 'What kind of text is this?',
+    materialTypeNarrative: 'Story / narrative',
+    materialTypeExpository: 'Article / informational',
+    materialTypeProcedural: 'Instructions / steps',
+    materialTypeHint:
+      'Pick the type that matches your text so the adaptation keeps the right shape: stories stay as prose, articles keep headings and lists, instructions stay as numbered steps.',
     promptVocabularyGlossaryTitle: 'Create a student-friendly glossary',
     promptVocabularyGlossaryDescription:
       'IB language-and-literacy support: teach only words that gate understanding of this passage (not a general dictionary). In: source text. Must produce: ≤10–15 rows—term, one literal definition, one school- or life-context example sentence; order by importance to this text. Must not produce: passage rewrite, comprehension items, assessment, or discussion of unrelated vocabulary.',
@@ -314,6 +320,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     feedbackPageColComment: 'Comment',
     feedbackPageColPromptVersion: 'Prompt version',
     feedbackPageColLanguage: 'Language',
+    feedbackPageColModel: 'Model',
     feedbackPageColStudent: 'Student profile',
     feedbackPageColCorrelation: 'Correlation ID',
     feedbackPageNoReasons: 'No reasons',
@@ -331,6 +338,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     feedbackPageDetailLoadFailed: 'Could not load feedback details.',
     feedbackPageDetailTaskPrompt: 'Task prompt',
     feedbackPageDetailGeneratedContent: 'Generated result',
+    feedbackPageDetailModel: 'Model used',
+    feedbackPageDetailModelRole: 'Model role',
     feedbackPageDetailVerification: 'Verification snapshot',
     feedbackPageBackToList: 'Back to feedback list',
     feedbackPageDetailLegacyMissingContent:
@@ -575,6 +584,12 @@ export const translations: Record<Lang, Record<string, string>> = {
     promptDyslexiaAdaptationTitle: 'ტექსტის ადაპტაცია ხელმისაწვდომი კითხვისთვის',
     promptDyslexiaAdaptationDescription:
       'IB დიფერენციაცია + სასწავლო ფსიქოლოგია: შეამცირეთ დეკოდირებისა და სამუშაო მეხსიერების დატვირთვა; შეინარჩუნეთ შინაარსი და მოთხრობის ხმა. აუდიტორია: ნებისმიერი მოსწავლე, ვისაც სჭირდება სტრუქტურირებული, ხელმისაწვდომი ტექსტი (დისლექსია, ახალი ენის შემსწავლელი, ან ადრეული კითხვის ეტაპის მოსწავლე). შეყვანა: მასწავლებლის მიერ მოწოდებული მასალა. გამოსავალი: ადაპტირებული ტექსტი სექციებად — თითოეულ სექციას წინ უძღვის მოკლე ბოლდ-სათაური (2–5 სიტყვა, # სიმბოლოების გარეშე); მოკლე აბზაცები სექციაში; უმეტესად მოკლე წინადადებები; სიები მხოლოდ იქ, სადაც წყარო უკვე სიაა ან ნაბიჯებია; **ბოლდი** სახელების, ობიექტებისა და იდეებისთვის; მოთხრობის პირი წყაროს მიხედვით. გეგმა შიდაა. არა: ლექსიკონი (გამოიყენეთ ლექსიკონის ჩიპი), კითხვების ნაკრები, ტესტი, წაკითხვის სკაფოლდი, ორგანიზატორის სპეციფიკაცია, მრავალსენსორული პაკეტი, მშობლის წერილი, რედაქტირების მეტაანგარიში.',
+    materialTypeLabel: 'რა ტიპის ტექსტია ეს?',
+    materialTypeNarrative: 'მოთხრობა / ნარატივი',
+    materialTypeExpository: 'სტატია / საინფორმაციო',
+    materialTypeProcedural: 'ინსტრუქცია / ნაბიჯები',
+    materialTypeHint:
+      'აირჩიეთ ტიპი, რომელიც თქვენს ტექსტს შეესაბამება, რომ ადაპტაციამ სწორი ფორმა შეინარჩუნოს: მოთხრობა რჩება პროზად, სტატია ინარჩუნებს სათაურებსა და სიებს, ინსტრუქცია რჩება დანომრილ ნაბიჯებად.',
     promptVocabularyGlossaryTitle: 'მოსწავლისთვის გასაგები ლექსიკონი',
     promptVocabularyGlossaryDescription:
       'IB ენობრივი მხარდაჭერა: მხოლოდ ის ტერმინები, რომლებიც ამ ტექსტის გაგებას ბლოკავს (არა ზოგადი ლექსიკონი). შეყვანა: წყაროს ტექსტი. შედეგი: მაქს. 10–15 ჩანაწერი — ტერმინი, ერთი პირდაპირი განმარტება, ერთი მაგალითი სკოლის ან ყოველდღიური კონტექსტით; რიგი — ამ ტექსტისთვის მნიშვნელობის მიხედვით. არა: ტექსტის სრული გადაწერა, გაგების კითხვები, შეფასება, არასაჭირო ლექსიკის განხილვა.',
@@ -648,6 +663,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     feedbackPageColComment: 'კომენტარი',
     feedbackPageColPromptVersion: 'მოთხოვნის ვერსია',
     feedbackPageColLanguage: 'ენა',
+    feedbackPageColModel: 'მოდელი',
     feedbackPageColStudent: 'მოსწავლის პროფილი',
     feedbackPageColCorrelation: 'კორელაციის ID',
     feedbackPageNoReasons: 'მიზეზები არ არის',
@@ -665,6 +681,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     feedbackPageDetailLoadFailed: 'უკუკავშირის დეტალების ჩატვირთვა ვერ მოხერხდა.',
     feedbackPageDetailTaskPrompt: 'დავალების მოთხოვნა',
     feedbackPageDetailGeneratedContent: 'გენერირებული შედეგი',
+    feedbackPageDetailModel: 'გამოყენებული მოდელი',
+    feedbackPageDetailModelRole: 'მოდელის როლი',
     feedbackPageDetailVerification: 'ვერიფიკაციის სნეპშოტი',
     feedbackPageBackToList: 'უკან უკუკავშირის სიაში',
     feedbackPageDetailLegacyMissingContent:
