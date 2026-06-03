@@ -44,6 +44,8 @@ class CustomPromptVerificationReportSerializationTest {
         assertThat(report.finalFailureType()).isNull();
         assertThat(report.deterministicFailureCount()).isNull();
         assertThat(report.judgeFailureCount()).isNull();
+        assertThat(report.modelUsed()).isNull();
+        assertThat(report.modelRole()).isNull();
     }
 
     @Test
@@ -65,7 +67,9 @@ class CustomPromptVerificationReportSerializationTest {
                 List.of(PromptFailureCategory.FORMAT_WRAPPER, PromptFailureCategory.LANGUAGE_TARGET),
                 VerificationFinalFailureType.DETERMINISTIC,
                 4,
-                5
+                5,
+                "gemini-3.1-pro-preview",
+                "analysis"
         );
 
         String json = mapper.writeValueAsString(original);
@@ -85,5 +89,7 @@ class CustomPromptVerificationReportSerializationTest {
         assertThat(report.finalFailureType()).isNull();
         assertThat(report.deterministicFailureCount()).isNull();
         assertThat(report.judgeFailureCount()).isNull();
+        assertThat(report.modelUsed()).isNull();
+        assertThat(report.modelRole()).isNull();
     }
 }

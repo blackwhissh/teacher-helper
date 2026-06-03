@@ -6,6 +6,7 @@ import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptFeedbackR
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptFeedbackResponse;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptRequest;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
+import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptVerificationReport;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.PromptFeedbackApprovalRate;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.PromptFeedbackAnalyticsResponse;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.PromptFeedbackDetailResponse;
@@ -69,7 +70,7 @@ public class CustomPromptFeedbackService {
         entity.setVerdict(request.verdict().name());
         entity.setReasonTagsJson(toJson(request.reasonTags() == null ? List.of() : request.reasonTags()));
         entity.setCommentText(normalizedComment(request.comment()));
-        entity.setVerificationSnapshotJson(toJson(request.verificationSnapshot()));
+        entity.setVerificationSnapshotJson(toJson(enrichVerificationSnapshot(request.verificationSnapshot(), promptRun)));
         entity.setCreatedAt(Instant.now());
 
         CustomPromptFeedback saved = repository.save(entity);
@@ -96,6 +97,8 @@ public class CustomPromptFeedbackService {
         run.setOutputHash(sha256LikeHash(safeString(response.generatedContent())));
         run.setTaskPromptText(safeString(request.taskPrompt()));
         run.setGeneratedContentText(safeString(response.generatedContent()));
+        run.setModelUsed(safeString(response.modelUsed()));
+        run.setModelRole(safeString(response.modelRole()));
         run.setCreatedAt(Instant.now());
         customPromptRunRepository.save(run);
     }
@@ -239,6 +242,7 @@ public class CustomPromptFeedbackService {
 
     private PromptFeedbackListItem toListItem(CustomPromptFeedback entity) {
         PromptFeedbackVerdict verdict = PromptFeedbackVerdict.valueOf(safeString(entity.getVerdict()));
+        CustomPromptRun run = findPromptRun(entity);
         return new PromptFeedbackListItem(
                 "fb_" + safeString(entity.getId() == null ? "" : entity.getId().toString()),
                 safeString(entity.getCorrelationId()),
@@ -249,15 +253,15 @@ public class CustomPromptFeedbackService {
                 verdict,
                 parseReasonTags(entity.getReasonTagsJson()),
                 normalizedComment(entity.getCommentText()),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                run != null ? nullIfBlank(run.getModelUsed()) : null,
+                run != null ? nullIfBlank(run.getModelRole()) : null
         );
     }
 
     private PromptFeedbackDetailResponse toDetailItem(CustomPromptFeedback entity) {
         PromptFeedbackVerdict verdict = PromptFeedbackVerdict.valueOf(safeString(entity.getVerdict()));
-        CustomPromptRun run = customPromptRunRepository
-                .findTopByTeacherIdAndCorrelationIdOrderByCreatedAtDesc(entity.getTeacherId(), safeString(entity.getCorrelationId()))
-                .orElse(null);
+        CustomPromptRun run = findPromptRun(entity);
         return new PromptFeedbackDetailResponse(
                 "fb_" + safeString(entity.getId() == null ? "" : entity.getId().toString()),
                 safeString(entity.getCorrelationId()),
@@ -271,8 +275,40 @@ public class CustomPromptFeedbackService {
                 run != null ? safeString(run.getTaskPromptText()) : "",
                 run != null ? safeString(run.getGeneratedContentText()) : "",
                 safeString(entity.getVerificationSnapshotJson()),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                run != null ? nullIfBlank(run.getModelUsed()) : null,
+                run != null ? nullIfBlank(run.getModelRole()) : null
         );
+    }
+
+    private CustomPromptRun findPromptRun(CustomPromptFeedback entity) {
+        return customPromptRunRepository
+                .findTopByTeacherIdAndCorrelationIdOrderByCreatedAtDesc(
+                        entity.getTeacherId(),
+                        safeString(entity.getCorrelationId())
+                )
+                .orElse(null);
+    }
+
+    private CustomPromptVerificationReport enrichVerificationSnapshot(
+            CustomPromptVerificationReport snapshot,
+            CustomPromptRun promptRun
+    ) {
+        if (snapshot == null) {
+            return null;
+        }
+        if (!safeString(snapshot.modelUsed()).isBlank()) {
+            return snapshot;
+        }
+        if (promptRun == null || safeString(promptRun.getModelUsed()).isBlank()) {
+            return snapshot;
+        }
+        return snapshot.withModelMetadata(promptRun.getModelUsed(), promptRun.getModelRole());
+    }
+
+    private static String nullIfBlank(String value) {
+        String normalized = safeString(value);
+        return normalized.isBlank() ? null : normalized;
     }
 
     private List<PromptFeedbackReasonTag> parseReasonTags(String reasonTagsJson) {
