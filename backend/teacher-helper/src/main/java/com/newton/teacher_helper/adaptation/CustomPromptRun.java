@@ -47,6 +47,12 @@ public class CustomPromptRun {
     @Column(name = "generated_content_text", columnDefinition = "text")
     private String generatedContentText;
 
+    @Column(name = "model_used", length = 120)
+    private String modelUsed;
+
+    @Column(name = "model_role", length = 40)
+    private String modelRole;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -139,6 +145,22 @@ public class CustomPromptRun {
 
     public void setGeneratedContentText(String generatedContentText) {
         this.generatedContentText = generatedContentText;
+    }
+
+    public String getModelUsed() {
+        return modelUsed;
+    }
+
+    public void setModelUsed(String modelUsed) {
+        this.modelUsed = modelUsed;
+    }
+
+    public String getModelRole() {
+        return modelRole;
+    }
+
+    public void setModelRole(String modelRole) {
+        this.modelRole = modelRole;
     }
 
     public Instant getCreatedAt() {

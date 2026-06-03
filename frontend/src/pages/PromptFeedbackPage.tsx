@@ -3,6 +3,22 @@ import { useNavigate } from 'react-router-dom'
 import { listCustomPromptFeedback, type PromptFeedbackListItem } from '../api'
 import { useLanguage } from '../LanguageContext'
 
+function formatModelLabel(modelUsed?: string | null, modelRole?: string | null, t?: (key: string) => string): string {
+  if (!modelUsed?.trim()) {
+    return '-'
+  }
+  if (!t || !modelRole?.trim()) {
+    return modelUsed
+  }
+  const roleLabel =
+    modelRole === 'translation'
+      ? t('aiModelRoleTranslation')
+      : modelRole === 'analysis'
+        ? t('aiModelRoleAnalysis')
+        : modelRole
+  return `${modelUsed} (${roleLabel})`
+}
+
 export function PromptFeedbackPage() {
   const { t } = useLanguage()
   const [loading, setLoading] = useState(true)
@@ -77,6 +93,7 @@ export function PromptFeedbackPage() {
                     <th>{t('feedbackPageColComment')}</th>
                     <th>{t('feedbackPageColPromptVersion')}</th>
                     <th>{t('feedbackPageColLanguage')}</th>
+                    <th>{t('feedbackPageColModel')}</th>
                     <th>{t('feedbackPageColStudent')}</th>
                     <th>{t('feedbackPageColCorrelation')}</th>
                   </tr>
@@ -107,6 +124,7 @@ export function PromptFeedbackPage() {
                       <td>{row.comment?.trim() || t('feedbackPageNoComment')}</td>
                       <td>{row.promptVersion || '-'}</td>
                       <td>{row.preferredLanguage || '-'}</td>
+                      <td>{formatModelLabel(row.modelUsed, row.modelRole, t)}</td>
                       <td>{row.studentProfileId == null ? t('customNoSpecificStudent') : row.studentProfileId}</td>
                       <td>{row.correlationId || '-'}</td>
                     </tr>

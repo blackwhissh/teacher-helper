@@ -57,8 +57,12 @@ export function PromptFeedbackDetailPage() {
     return Object.entries(verificationReadable)
   }, [verificationReadable])
 
-  const formatVerificationValue = (value: unknown): string => {
+  const formatVerificationValue = (value: unknown, key?: string): string => {
     if (value == null) return '-'
+    if (key === 'modelRole' && typeof value === 'string') {
+      if (value === 'translation') return t('aiModelRoleTranslation')
+      if (value === 'analysis') return t('aiModelRoleAnalysis')
+    }
     if (typeof value === 'string') return value || '-'
     if (typeof value === 'number' || typeof value === 'boolean') return String(value)
     if (Array.isArray(value)) {
@@ -76,7 +80,25 @@ export function PromptFeedbackDetailPage() {
     return JSON.stringify(value, null, 2)
   }
 
+  const formatModelLabel = (modelUsed?: string | null, modelRole?: string | null): string => {
+    if (!modelUsed?.trim()) {
+      return '-'
+    }
+    if (!modelRole?.trim()) {
+      return modelUsed
+    }
+    const roleLabel =
+      modelRole === 'translation'
+        ? t('aiModelRoleTranslation')
+        : modelRole === 'analysis'
+          ? t('aiModelRoleAnalysis')
+          : modelRole
+    return `${modelUsed} (${roleLabel})`
+  }
+
   const prettifyKey = (key: string): string => {
+    if (key === 'modelUsed') return t('feedbackPageDetailModel')
+    if (key === 'modelRole') return t('feedbackPageDetailModelRole')
     const withSpaces = key
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .replace(/_/g, ' ')
@@ -144,6 +166,10 @@ export function PromptFeedbackDetailPage() {
             <div className="form-field">
               <span className="form-label">{t('feedbackPageColCorrelation')}</span>
               <span>{detail.correlationId || '-'}</span>
+            </div>
+            <div className="form-field">
+              <span className="form-label">{t('feedbackPageDetailModel')}</span>
+              <span>{formatModelLabel(detail.modelUsed, detail.modelRole)}</span>
             </div>
             <div className="form-field" style={{ gridColumn: '1 / -1' }}>
               <span className="form-label">{t('feedbackPageDetailTaskPrompt')}</span>
@@ -227,7 +253,7 @@ export function PromptFeedbackDetailPage() {
                           fontFamily: 'inherit',
                         }}
                       >
-                        {formatVerificationValue(value)}
+                        {formatVerificationValue(value, key)}
                       </pre>
                     </div>
                   ))}
