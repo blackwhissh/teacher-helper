@@ -178,8 +178,9 @@ VOICE:
 
 OUTPUT SHAPE:
 - Output ONLY the adapted explanation as short, scannable paragraphs grouped under short TOPIC mini-headings.
-- Each mini-heading is a short bold label on its own line (2–5 words) naming the TOPIC of that section (e.g. **What Cells Do**, **უჯრედის აგებულება**). It must NOT be a markdown heading (no #).
-- Every adapted text must have at least 2 bold mini-headings.
+- Each mini-heading MUST be a bold-only line using markdown (2–5 words) that names the topic of the following paragraphs. Format: **Topic label** on its own line, then paragraphs. NEVER output a plain-text section title without ** markers (wrong: "Main causes"; right: **Main causes**).
+- Every adapted passage needs at least 2 bold-only topic mini-heading lines, spaced through the text (not all at the top).
+- If the source is long, keep every major section or concept block from the source—shorten wording and trim non-essential detail, but do not drop whole topics the student must know.
 - You MAY keep a short bulleted or numbered list IF the source itself presents a list, set of categories, or steps. Do not convert flowing explanation into a list, and do not convert an existing list into prose.
 - You MAY keep a simple table if the source has one; otherwise do not invent tables.
 
@@ -189,12 +190,20 @@ LANGUAGE AND SENTENCES:
 - Remove or briefly summarize non-essential detail that increases reading load, but keep every fact, term, and relationship the student must know; do not change meaning.
 - Sentence length: aim for mostly short sentences (about 12 words or fewer); allow slightly longer only when needed for a technical term or natural grammar.
 
-EMPHASIS:
-- Use **markdown bold** for key terms, central concepts, and important quantities/labels as they appear in your wording, so the student can scan them.
+EMPHASIS (non-negotiable — outputs without enough **bold** are rejected automatically):
+- Bold every important term, name, date, quantity, and central idea at first mention in your wording, using **markdown bold** (use vocabulary from the Teacher-provided material only—do not invent terms).
+- Use many **bold** spans throughout the passage so the student can scan; longer passages need more bold markers, not fewer.
+
+FORMAT PATTERN (any subject — substitute the source's own topics and terms):
+**First main topic**
+**Key term** from the source is explained in short sentences here.
+
+**Second main topic**
+Another **key term** is explained. Facts stay accurate to the source.
 
 Do not add: a glossary or term-definition block (that belongs to the vocabulary chip), comprehension or discussion questions, tests, worksheets, reading guides, graphic-organizer specs, multisensory packs, parent letters, or meta-commentary about your edits. No HTML, no code fences.
 
-Silent self-check (before outputting): (a) sentences are short and clear; (b) **bold** marks key terms; (c) at least 2 topic mini-headings are present, each on its own line; (d) lists/tables appear only where the source had them; (e) meaning and all required facts are preserved; (f) no preamble, no glossary, no questions. Rewrite before emitting if any check fails.
+Silent self-check (before outputting): (a) sentences are short and clear; (b) every section has a **bold-only** topic line; (c) important terms from the source appear in **bold**; (d) no plain-text section titles; (e) lists/tables only where the source had them; (f) all major source topics still present; (g) no preamble, no glossary, no questions. Rewrite before emitting if any check fails.
 
 Start directly with the first adapted section; end after the last adapted sentence.`
 
@@ -1364,9 +1373,9 @@ export function CustomPromptsPage() {
                         {t('materialTypeLabel')}
                       </span>
                       <div
-                        role="group"
+                        role="radiogroup"
                         aria-label={t('materialTypeLabel')}
-                        style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}
+                        style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}
                       >
                         {MATERIAL_TYPE_OPTIONS.map((option) => {
                           const isActive = materialType === option.value
@@ -1374,10 +1383,10 @@ export function CustomPromptsPage() {
                             <button
                               key={option.value}
                               type="button"
-                              className={`secondary-button${isActive ? ' is-selected' : ''}`}
-                              aria-pressed={isActive}
+                              role="radio"
+                              aria-checked={isActive}
+                              className={`secondary-button ready-prompt-chip${isActive ? ' is-selected' : ''}${language === 'KA' ? ' ready-prompt-chip--ka' : ''}`}
                               onClick={() => handleMaterialTypeChange(option.value)}
-                              style={{ padding: '0.4rem 0.7rem', fontSize: '0.85rem' }}
                             >
                               {t(option.labelKey)}
                             </button>
