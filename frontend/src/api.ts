@@ -228,6 +228,8 @@ export interface AdaptInternalUnitRequest {
   translationModel?: string | null
 }
 
+export type MaterialType = 'NARRATIVE' | 'EXPOSITORY' | 'PROCEDURAL'
+
 export interface CustomPromptRequest {
   studentProfileId?: number | null
   preferredLanguage?: string
@@ -237,6 +239,7 @@ export interface CustomPromptRequest {
   readyMadePromptId?: string | null
   analysisModel?: string | null
   translationModel?: string | null
+  materialType?: MaterialType | null
 }
 
 export interface AdaptedActivity {
@@ -309,6 +312,8 @@ export interface CustomPromptVerificationReport {
   finalFailureType?: string
   deterministicFailureCount?: number
   judgeFailureCount?: number
+  modelUsed?: string | null
+  modelRole?: string | null
 }
 
 export type PromptFeedbackVerdict = 'GOOD' | 'NEEDS_IMPROVEMENT'
@@ -368,6 +373,8 @@ export interface PromptFeedbackListItem {
   reasonTags: PromptFeedbackReasonTag[]
   comment: string | null
   createdAt: string
+  modelUsed?: string | null
+  modelRole?: string | null
 }
 
 export interface PromptFeedbackPageResponse {
@@ -392,6 +399,8 @@ export interface PromptFeedbackDetailResponse {
   generatedContent: string
   verificationSnapshotJson: string
   createdAt: string
+  modelUsed?: string | null
+  modelRole?: string | null
 }
 
 export interface CustomPromptFeedbackAnalyticsResponse {

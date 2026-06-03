@@ -8,6 +8,7 @@ import {
   runCustomPrompt,
   submitCustomPromptFeedback,
   type CustomPromptVerificationReport,
+  type MaterialType,
   type PromptFeedbackReasonTag,
   type StudentProfile,
 } from '../api'
@@ -165,6 +166,67 @@ Do not add: glossary or term-definition blocks (teachers who need a glossary mus
 Silent self-check (before outputting): (a) all sentences are short; (b) **bold** is present on names and key terms; (c) narrative person matches the source; (d) no preamble, no glossary, no questions; (e) at least 2 bold mini-headings are present, each on its own line, each 2–4 words describing that section's event; (f) if the source is narrative prose, sections are prose paragraphs only—not lists. Rewrite before emitting if any check fails.
 
 Start with the first adapted sentence of the source (in simplified form); end after the last adapted sentence.`
+
+const EXPOSITORY_ADAPTATION_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
+
+You are a specialist in adapting EXPOSITORY texts (informational articles, textbook sections, explanations, definitions) for a learner who benefits from highly structured, accessible text (e.g. a student with dyslexia, ADHD, an ELL student, or any reader who needs reduced cognitive load).
+
+Use only the Teacher-provided material in this prompt (the excerpt under "Teacher-provided material"). Plan silently: do not print analysis, inventories of difficult words, or a checklist of how you met the rules.
+
+VOICE:
+- Expository material is usually impersonal. Keep it impersonal/neutral. Do NOT invent a narrator and do NOT reframe the text as a direct address to the student ("you will learn...") unless the source already does so.
+
+OUTPUT SHAPE:
+- Output ONLY the adapted explanation as short, scannable paragraphs grouped under short TOPIC mini-headings.
+- Each mini-heading is a short bold label on its own line (2–5 words) naming the TOPIC of that section (e.g. **What Cells Do**, **უჯრედის აგებულება**). It must NOT be a markdown heading (no #).
+- Every adapted text must have at least 2 bold mini-headings.
+- You MAY keep a short bulleted or numbered list IF the source itself presents a list, set of categories, or steps. Do not convert flowing explanation into a list, and do not convert an existing list into prose.
+- You MAY keep a simple table if the source has one; otherwise do not invent tables.
+
+LANGUAGE AND SENTENCES:
+- Paragraphs of about 1–3 sentences each; one main idea per sentence where possible; break long source sentences into several shorter ones.
+- Prefer high-frequency, concrete wording; keep tone supportive, not condescending.
+- Remove or briefly summarize non-essential detail that increases reading load, but keep every fact, term, and relationship the student must know; do not change meaning.
+- Sentence length: aim for mostly short sentences (about 12 words or fewer); allow slightly longer only when needed for a technical term or natural grammar.
+
+EMPHASIS:
+- Use **markdown bold** for key terms, central concepts, and important quantities/labels as they appear in your wording, so the student can scan them.
+
+Do not add: a glossary or term-definition block (that belongs to the vocabulary chip), comprehension or discussion questions, tests, worksheets, reading guides, graphic-organizer specs, multisensory packs, parent letters, or meta-commentary about your edits. No HTML, no code fences.
+
+Silent self-check (before outputting): (a) sentences are short and clear; (b) **bold** marks key terms; (c) at least 2 topic mini-headings are present, each on its own line; (d) lists/tables appear only where the source had them; (e) meaning and all required facts are preserved; (f) no preamble, no glossary, no questions. Rewrite before emitting if any check fails.
+
+Start directly with the first adapted section; end after the last adapted sentence.`
+
+const PROCEDURAL_ADAPTATION_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
+
+You are a specialist in adapting PROCEDURAL texts (instructions, lab steps, recipes, worksheet directions, how-to sequences) for a learner who benefits from highly structured, accessible text (e.g. a student with dyslexia, ADHD, an ELL student, or any reader who needs reduced cognitive load).
+
+Use only the Teacher-provided material in this prompt (the excerpt under "Teacher-provided material"). Plan silently: do not print analysis or a checklist of how you met the rules.
+
+OUTPUT SHAPE (strict):
+- Output the adapted instructions as a NUMBERED list (use a bulleted list only if the source items are not sequential).
+- ONE single action per step. If a source step bundles several actions, split it into separate numbered steps in the original order.
+- Keep every step the student must do; do not drop a prerequisite step. Do not invent new steps that are not implied by the source.
+- Do NOT turn the instructions into flowing prose paragraphs. A list is required.
+- You MAY group steps under short bold PHASE labels on their own line (2–4 words, e.g. **Before You Start**, **მომზადება**) when the source has clear phases. Phase labels must NOT be markdown headings (no #).
+
+VOICE:
+- Direct "you" address is expected and correct for instructions (e.g. "Open the valve."). Imperative verbs are ideal. Do not rewrite instructions into third-person narration.
+
+LANGUAGE AND SENTENCES:
+- Each step is one short sentence; prefer simple imperative subject–verb–object order; break long or complex source directions into several shorter steps.
+- Prefer high-frequency, concrete wording; keep tone supportive, not condescending.
+- Keep any numbers, quantities, measurements, times, and safety warnings exactly as in the source; do not change their meaning.
+
+EMPHASIS:
+- Use **markdown bold** for the key action verb and/or the key object in each step (e.g. "**Measure** 50 ml of **water**.") so the student can scan what to do.
+
+Do not add: a glossary, comprehension or discussion questions, tests, an answer key, reading guides, graphic-organizer specs, multisensory packs, parent letters, or meta-commentary about your edits. No HTML, no code fences.
+
+Silent self-check (before outputting): (a) output is a list, not prose; (b) one action per step; (c) original order and all required steps preserved; (d) **bold** marks the action/object in steps; (e) numbers, quantities, and warnings unchanged; (f) no preamble, no glossary, no questions. Rewrite before emitting if any check fails.
+
+Start directly with the first step; end after the last step.`
 
 const VOCAB_GLOSSARY_PROMPT_EN = `${CRITICAL_PROFILE_BLOCK}
 
@@ -434,6 +496,20 @@ const READY_MADE_PROMPTS = [
   },
 ] as const
 
+// The accessible-reading chip swaps its underlying prompt based on the kind of source text,
+// because narrative, expository, and procedural material need different output shapes.
+const ACCESSIBLE_READING_PROMPT_ID = 'dyslexiaAdaptation'
+const ACCESSIBLE_READING_PROMPTS_BY_TYPE: Record<MaterialType, string> = {
+  NARRATIVE: DYSLEXIA_ADAPTATION_PROMPT_EN,
+  EXPOSITORY: EXPOSITORY_ADAPTATION_PROMPT_EN,
+  PROCEDURAL: PROCEDURAL_ADAPTATION_PROMPT_EN,
+}
+const MATERIAL_TYPE_OPTIONS: ReadonlyArray<{ value: MaterialType; labelKey: string }> = [
+  { value: 'NARRATIVE', labelKey: 'materialTypeNarrative' },
+  { value: 'EXPOSITORY', labelKey: 'materialTypeExpository' },
+  { value: 'PROCEDURAL', labelKey: 'materialTypeProcedural' },
+]
+
 export function CustomPromptsPage() {
   const { t, language } = useLanguage()
 
@@ -464,6 +540,7 @@ export function CustomPromptsPage() {
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false)
   const [feedbackContextSnapshot, setFeedbackContextSnapshot] = useState<FeedbackContextSnapshot | null>(null)
   const [selectedReadyPromptId, setSelectedReadyPromptId] = useState<string | null>(null)
+  const [materialType, setMaterialType] = useState<MaterialType>('NARRATIVE')
 
   const [screenshotFiles, setScreenshotFiles] = useState<ScreenshotQueueItem[]>([])
   const screenshotFileInputRef = useRef<HTMLInputElement>(null)
@@ -476,7 +553,18 @@ export function CustomPromptsPage() {
 
   const handleApplyReadyMadePrompt = (id: string, content: string) => {
     setSelectedReadyPromptId(id)
-    setCustomTaskPrompt(content)
+    if (id === ACCESSIBLE_READING_PROMPT_ID) {
+      setCustomTaskPrompt(ACCESSIBLE_READING_PROMPTS_BY_TYPE[materialType])
+    } else {
+      setCustomTaskPrompt(content)
+    }
+  }
+
+  const handleMaterialTypeChange = (nextType: MaterialType) => {
+    setMaterialType(nextType)
+    if (selectedReadyPromptId === ACCESSIBLE_READING_PROMPT_ID) {
+      setCustomTaskPrompt(ACCESSIBLE_READING_PROMPTS_BY_TYPE[nextType])
+    }
   }
 
   /**
@@ -782,6 +870,8 @@ export function CustomPromptsPage() {
         readyMadePromptId: selectedReadyPromptId,
         analysisModel: analysisModel || null,
         translationModel: translationModel || null,
+        materialType:
+          selectedReadyPromptId === ACCESSIBLE_READING_PROMPT_ID ? materialType : null,
       }
 
       console.log('[CustomPrompt][Generate] Sending request payload', requestPayload)
@@ -1268,6 +1358,37 @@ export function CustomPromptsPage() {
                       )
                     })}
                   </div>
+                  {selectedReadyPromptId === ACCESSIBLE_READING_PROMPT_ID && (
+                    <div style={{ marginTop: '0.75rem' }}>
+                      <span style={{ fontWeight: 600, fontSize: '0.9rem', display: 'block', marginBottom: '0.4rem' }}>
+                        {t('materialTypeLabel')}
+                      </span>
+                      <div
+                        role="group"
+                        aria-label={t('materialTypeLabel')}
+                        style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}
+                      >
+                        {MATERIAL_TYPE_OPTIONS.map((option) => {
+                          const isActive = materialType === option.value
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              className={`secondary-button${isActive ? ' is-selected' : ''}`}
+                              aria-pressed={isActive}
+                              onClick={() => handleMaterialTypeChange(option.value)}
+                              style={{ padding: '0.4rem 0.7rem', fontSize: '0.85rem' }}
+                            >
+                              {t(option.labelKey)}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <p style={{ margin: '0.4rem 0 0', fontSize: '0.8rem', color: '#6b7280' }}>
+                        {t('materialTypeHint')}
+                      </p>
+                    </div>
+                  )}
                 </div>
                 <textarea
                   id="customTaskPrompt"
@@ -1407,6 +1528,16 @@ export function CustomPromptsPage() {
                       marginTop: '0.75rem',
                     }}
                   >
+                    {customVerificationReport.modelUsed && (
+                      <p style={{ margin: '0 0 0.75rem', color: '#1d4ed8', fontWeight: 500 }}>
+                        {t('modelUsedIndicator')
+                          .replace('{model}', customVerificationReport.modelUsed)
+                          .replace(
+                            '{role}',
+                            formatModelRoleLabel(customVerificationReport.modelRole, t)
+                          )}
+                      </p>
+                    )}
                     {JSON.stringify(customVerificationReport, null, 2)}
                   </div>
                 </details>

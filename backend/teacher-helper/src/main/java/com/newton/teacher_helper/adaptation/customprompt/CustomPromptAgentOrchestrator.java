@@ -139,6 +139,37 @@ public class CustomPromptAgentOrchestrator {
             String readyMadePromptId,
             String resolvedModelId
     ) {
+        return generateWithHardGate(
+                profile,
+                preferredLanguageNormalized,
+                creativityMode,
+                material,
+                taskPrompt,
+                userPrompt,
+                generationSystemPrompt,
+                correlationId,
+                maxRetries,
+                readyMadePromptId,
+                resolvedModelId,
+                null
+        );
+    }
+
+    public HardGateResult generateWithHardGate(
+            StudentProfile profile,
+            String preferredLanguageNormalized,
+            String creativityMode,
+            String material,
+            String taskPrompt,
+            String userPrompt,
+            String generationSystemPrompt,
+            String correlationId,
+            int maxRetries,
+            String readyMadePromptId,
+            String resolvedModelId,
+            String materialType
+    ) {
+        String resolvedMaterialType = CustomPromptDeterministicCompliance.normalizeMaterialType(materialType);
         // maxRetries=3 => up to 4 attempts. Attempt 1 is fresh generation; after repeated deterministic
         // failures (same gate, e.g. POV) we switch to rewriteCandidate so the model edits PriorCandidate
         // instead of re-generating from scratch (which often repeats the same mistake).
@@ -215,11 +246,16 @@ public class CustomPromptAgentOrchestrator {
                 String sanitizedCandidate = CustomPromptDeterministicCompliance.sanitizeForGate(candidate, preferredLanguageNormalized);
 
                 deterministicTaggedIssues = CustomPromptDeterministicCompliance.issues(sanitizedCandidate, preferredLanguageNormalized);
+                // Narrative POV is only meaningful for narrative/expository prose. Procedural material
+                // (lab steps, instructions) is intentionally allowed to use direct "you" address, so
+                // skip the POV gate entirely for it to avoid a misfire-driven retry loop.
+                if (!"PROCEDURAL".equals(resolvedMaterialType)) {
+                    deterministicTaggedIssues.addAll(
+                            CustomPromptDeterministicCompliance.pointOfViewIssues(material, sanitizedCandidate, preferredLanguageNormalized)
+                    );
+                }
                 deterministicTaggedIssues.addAll(
-                        CustomPromptDeterministicCompliance.pointOfViewIssues(material, sanitizedCandidate, preferredLanguageNormalized)
-                );
-                deterministicTaggedIssues.addAll(
-                        CustomPromptDeterministicCompliance.chipSpecificIssues(candidate, sanitizedCandidate, readyMadePromptId)
+                        CustomPromptDeterministicCompliance.chipSpecificIssues(candidate, sanitizedCandidate, readyMadePromptId, resolvedMaterialType)
                 );
                 deterministicIssues = CustomPromptDeterministicCompliance.toMessages(deterministicTaggedIssues);
                 if (!deterministicIssues.isEmpty()) {
@@ -265,7 +301,8 @@ public class CustomPromptAgentOrchestrator {
                         userPrompt,
                         profile,
                         readyMadePromptId,
-                        modelId
+                        modelId,
+                        resolvedMaterialType
                 );
                 judgeResult = normalizeJudgeResult(judgeResult);
                 log.info("customPrompt.phase correlationId={} attempt={} phase={} durationMs={}",
@@ -475,7 +512,8 @@ public class CustomPromptAgentOrchestrator {
             String fullUserPromptContext,
             StudentProfile profile,
             String readyMadePromptId,
-            String modelId
+            String modelId,
+            String materialType
     ) {
         boolean hasProfile = profile != null;
         String pCond = hasProfile ? safeString(profile.getPrimaryCondition()) : "(not provided)";
@@ -486,8 +524,15 @@ public class CustomPromptAgentOrchestrator {
         String pStyles = hasProfile ? safeString(profile.getLearningStyles()) : "(not provided)";
         String pAcc = hasProfile ? safeString(profile.getAccommodations()) : "(not provided)";
         String pNotes = hasProfile ? safeString(profile.getNotesForAi()) : "(not provided)";
+        String resolvedMaterialType = CustomPromptDeterministicCompliance.normalizeMaterialType(materialType);
         String profileGateRule = buildProfileGateRule(hasProfile, readyMadePromptId);
-        String chipRubric = chipSpecificRubric(readyMadePromptId);
+        String chipRubric = chipSpecificRubric(readyMadePromptId, resolvedMaterialType);
+        String povConstraint = "PROCEDURAL".equals(resolvedMaterialType)
+                ? "- Narrative point of view: NOT enforced for procedural material; instructions may address the student directly with \"you\". Do not flag direct address."
+                : "- Narrative point of view: preserve the person/voice used in the TeacherProvidedMaterial (e.g., keep first-person, second-person, or third-person narration as-is; do not change \"I...\" to \"she/he...\" or \"you...\", and do not change \"you...\" instructions to \"the student...\" or \"I...\"). If the source is impersonal/passive, an impersonal adaptation is acceptable.";
+        String povStep = "PROCEDURAL".equals(resolvedMaterialType)
+                ? "4) Narrative POV: not applicable for procedural material; do not flag direct \"you\" address."
+                : "4) Narrative POV: compare person/voice for the adapted passage against the source. If the candidate shifts person (I/we vs you vs he/she/they) relative to the source without a clear task reason, flag it as a judgeIssue.";
 
         String judgeSystem = """
                 You are an expert verifier for teacher-assistant outputs.
@@ -509,7 +554,7 @@ public class CustomPromptAgentOrchestrator {
                 - Task fidelity: the candidate must implement every explicit requirement in TeacherTaskPrompt (sections, counts, formats).
                   Flag omissions, substitutions, or added content not asked for.
                 - Grounding: where the task refers to the material, the candidate must not invent facts, quotes, or requirements absent from TeacherProvidedMaterial unless the task clearly allows generic examples.
-                - Narrative point of view: preserve the person/voice used in the TeacherProvidedMaterial (e.g., keep first-person, second-person, or third-person narration as-is; do not change "I..." to "she/he..." or "you...", and do not change "you..." instructions to "the student..." or "I...").
+                %s
                 - Language target: all teacher-facing content must match OutputLanguageNormalized (EN vs KA). Flag unexplained mixing of English and Georgian in the candidate unless the task explicitly requested bilingual output.
                 %s
                 - It must satisfy the adaptation quality rubric from the original prompt (fit to learner, scaffolding progression,
@@ -543,7 +588,7 @@ public class CustomPromptAgentOrchestrator {
                 1) Check adherence/completeness vs the taskPrompt requirements (extract required elements from taskPrompt).
                 2) Check grounding: flag content that appears generic or introduces claims not supported by the given material/profile/taskPrompt.
                 3) Check for forbidden formatting: code fences, greetings, sign-offs, meta wrappers.
-                4) Narrative POV: compare person/voice for the adapted passage against the source. If the candidate shifts person (I/we vs you vs he/she/they) relative to the source without a clear task reason, flag it as a judgeIssue.
+                %s
                 5) Language: verify the candidate matches OutputLanguageNormalized (no unjustified bilingual mixing unless the task asked for it).
                 6) Provide missingDimensions (rubric dimensions missing/weak) and judgeIssues (concrete issues).
 
@@ -556,6 +601,7 @@ public class CustomPromptAgentOrchestrator {
                 }
                 """.formatted(
                 safeString(preferredLanguageNormalized),
+                povConstraint,
                 profileGateRule,
                 safeString(chipRubric),
                 pCond,
@@ -569,7 +615,8 @@ public class CustomPromptAgentOrchestrator {
                 safeString(material),
                 safeString(taskPrompt),
                 safeString(fullUserPromptContext),
-                safeString(candidate)
+                safeString(candidate),
+                povStep
         );
 
         String response = chatClient
@@ -832,18 +879,41 @@ public class CustomPromptAgentOrchestrator {
     }
 
     private static String chipSpecificRubric(String readyMadePromptId) {
+        return chipSpecificRubric(readyMadePromptId, "NARRATIVE");
+    }
+
+    private static String chipSpecificRubric(String readyMadePromptId, String materialType) {
         if (readyMadePromptId == null || readyMadePromptId.isBlank()) {
             return "";
         }
+        String type = CustomPromptDeterministicCompliance.normalizeMaterialType(materialType);
         switch (readyMadePromptId.trim()) {
             case "dyslexiaAdaptation":
-                return """
-                        Chip-specific rubric (dyslexiaAdaptation):
-                        - Expected shape: ONLY the adapted passage as continuous short paragraphs. Do NOT fail for missing a preamble, title, introduction, or section/chapter headings. Conversely, flag as task drift if the candidate adds a separate introduction about the author/genre, markdown headings (# / ## / ###), or invented chapter labels (e.g. "თავი 1", "Chapter 1") when TeacherTaskPrompt requires plain adapted prose only.
-                        - Flag if the candidate still produces a vocabulary glossary or word-definitions list; that belongs to a separate chip.
-                        - Flag if sentences are long and complex instead of short and scannable, or if paragraphs are dense blocks instead of chunked passages.
-                        - Flag if content is narrowly framed for dyslexia only (the audience must also cover ADHD, working-memory, processing-speed, and general reading-support profiles, personalized to this student's profile if provided).
-                        """;
+                return switch (type) {
+                    case "EXPOSITORY" -> """
+                            Chip-specific rubric (dyslexiaAdaptation — EXPOSITORY material: articles, textbook sections, definitions):
+                            - Expected shape: short, scannable paragraphs under short TOPIC mini-headings. The source's own headings and short lists/tables MAY be kept; do NOT fail for retaining a heading or a short list that exists in the source.
+                            - Do NOT enforce narrative person: expository text is often impersonal/passive, and an impersonal adaptation is correct.
+                            - Flag if sentences are long and complex instead of short and scannable, or if paragraphs are dense blocks instead of chunked passages.
+                            - Flag if **bold** is not used on key terms and central ideas.
+                            - Flag if the candidate produces a vocabulary glossary or word-definitions list; that belongs to a separate chip.
+                            """;
+                    case "PROCEDURAL" -> """
+                            Chip-specific rubric (dyslexiaAdaptation — PROCEDURAL material: lab steps, instructions, recipes, worksheets):
+                            - Expected shape: a numbered or bulleted list with ONE short action per item; keep the source's step order. Do NOT fail for using a list — a list is REQUIRED here.
+                            - Flag if the candidate flattens the steps into flowing prose paragraphs.
+                            - Direct "you" address is acceptable and expected; do NOT flag it.
+                            - Flag if a single step bundles several actions, or if a prerequisite step from the source was dropped.
+                            - Flag if **bold** is not used on the action verb / key object of steps.
+                            """;
+                    default -> """
+                            Chip-specific rubric (dyslexiaAdaptation — NARRATIVE material: stories, memoir, fiction):
+                            - Expected shape: ONLY the adapted passage as continuous short paragraphs. Do NOT fail for missing a preamble, title, introduction, or section/chapter headings. Conversely, flag as task drift if the candidate adds a separate introduction about the author/genre, markdown headings (# / ## / ###), or invented chapter labels (e.g. "თავი 1", "Chapter 1") when TeacherTaskPrompt requires plain adapted prose only.
+                            - Flag if the candidate still produces a vocabulary glossary or word-definitions list; that belongs to a separate chip.
+                            - Flag if sentences are long and complex instead of short and scannable, or if paragraphs are dense blocks instead of chunked passages.
+                            - Flag if content is narrowly framed for dyslexia only (the audience must also cover ADHD, working-memory, processing-speed, and general reading-support profiles, personalized to this student's profile if provided).
+                            """;
+                };
             case "vocabularyGlossary":
                 return """
                         Chip-specific rubric (vocabularyGlossary):

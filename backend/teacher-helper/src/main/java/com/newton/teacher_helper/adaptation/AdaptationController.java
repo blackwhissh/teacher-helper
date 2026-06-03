@@ -90,7 +90,8 @@ public class AdaptationController {
                 request.taskPrompt(),
                 request.readyMadePromptId(),
                 request.analysisModel(),
-                request.translationModel()
+                request.translationModel(),
+                request.materialType()
         );
         customPromptFeedbackService.recordPromptRun(currentUser.getId(), request, body);
 

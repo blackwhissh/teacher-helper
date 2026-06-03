@@ -56,7 +56,11 @@ public final class AdaptationDtos {
             @JsonInclude(JsonInclude.Include.NON_NULL)
             Integer deterministicFailureCount,
             @JsonInclude(JsonInclude.Include.NON_NULL)
-            Integer judgeFailureCount
+            Integer judgeFailureCount,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            String modelUsed,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            String modelRole
     ) {
         /**
          * Backward-compatible constructor: extended diagnostics are unset until later pipeline commits populate them.
@@ -81,6 +85,62 @@ public final class AdaptationDtos {
                     null,
                     null,
                     null,
+                    null,
+                    null,
+                    null
+            );
+        }
+
+        public CustomPromptVerificationReport withModelMetadata(String modelUsed, String modelRole) {
+            return new CustomPromptVerificationReport(
+                    attempts,
+                    passed,
+                    deterministicIssues,
+                    judgeIssues,
+                    missingDimensions,
+                    lastFeedback,
+                    attemptDiagnostics,
+                    failureCategoryCounts,
+                    topFailureCategories,
+                    finalFailureType,
+                    deterministicFailureCount,
+                    judgeFailureCount,
+                    modelUsed,
+                    modelRole
+            );
+        }
+
+        /**
+         * Backward-compatible constructor for orchestrator paths before model metadata is attached.
+         */
+        public CustomPromptVerificationReport(
+                int attempts,
+                boolean passed,
+                List<String> deterministicIssues,
+                List<String> judgeIssues,
+                List<String> missingDimensions,
+                String lastFeedback,
+                List<VerificationAttemptDiagnostic> attemptDiagnostics,
+                Map<PromptFailureCategory, Integer> failureCategoryCounts,
+                List<PromptFailureCategory> topFailureCategories,
+                VerificationFinalFailureType finalFailureType,
+                Integer deterministicFailureCount,
+                Integer judgeFailureCount
+        ) {
+            this(
+                    attempts,
+                    passed,
+                    deterministicIssues,
+                    judgeIssues,
+                    missingDimensions,
+                    lastFeedback,
+                    attemptDiagnostics,
+                    failureCategoryCounts,
+                    topFailureCategories,
+                    finalFailureType,
+                    deterministicFailureCount,
+                    judgeFailureCount,
+                    null,
                     null
             );
         }
@@ -94,7 +154,8 @@ public final class AdaptationDtos {
             @NotEmpty String taskPrompt,
             String readyMadePromptId,
             String analysisModel,
-            String translationModel
+            String translationModel,
+            String materialType
     ) {
     }
 
@@ -194,7 +255,9 @@ public final class AdaptationDtos {
             PromptFeedbackVerdict verdict,
             List<PromptFeedbackReasonTag> reasonTags,
             String comment,
-            Instant createdAt
+            Instant createdAt,
+            String modelUsed,
+            String modelRole
     ) {
     }
 
@@ -220,7 +283,9 @@ public final class AdaptationDtos {
             String taskPrompt,
             String generatedContent,
             String verificationSnapshotJson,
-            Instant createdAt
+            Instant createdAt,
+            String modelUsed,
+            String modelRole
     ) {
     }
 
