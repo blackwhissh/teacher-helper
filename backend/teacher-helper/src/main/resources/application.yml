@@ -99,6 +99,10 @@ teacher-helper:
     cache-ttl-ms: 0
     # Max characters of pasted material sent to the model (rest truncated; see logs + prompt note).
     material-max-chars: 64000
+    # Tighter cap for the generation payload to reduce Vertex timeouts / empty responses on huge pastes.
+    generation-material-max-chars: 14000
+    # Fallback when the primary analysis model returns "Failed to generate content" (quota/capacity).
+    generation-fallback-model: gemini-2.5-flash
 
 # PDF section mapping: tell the parser exactly which headings map to which unit-plan fields.
 # Each list item is matched as a whole line (case-insensitive); optional numbering (1. 2) 3 -) is allowed.

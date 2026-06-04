@@ -96,6 +96,18 @@
 			<version>3.0.3</version>
 		</dependency>
 
+		<!-- Markdown parsing for rich PDF export -->
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark</artifactId>
+			<version>0.24.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark-ext-gfm-tables</artifactId>
+			<version>0.24.0</version>
+		</dependency>
+
 		<!-- Spring AI: PDF reader + Vertex AI Gemini model starter -->
 		<dependency>
 			<groupId>org.springframework.ai</groupId>

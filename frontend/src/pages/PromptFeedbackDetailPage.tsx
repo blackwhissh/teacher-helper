@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCustomPromptFeedbackDetail, type PromptFeedbackDetailResponse } from '../api'
+import { DocumentMarkdownPreview } from '../components/DocumentMarkdownPreview'
 import { useLanguage } from '../LanguageContext'
 
 export function PromptFeedbackDetailPage() {
@@ -194,19 +195,16 @@ export function PromptFeedbackDetailPage() {
             <div className="form-field" style={{ gridColumn: '1 / -1' }}>
               <span className="form-label">{t('feedbackPageDetailGeneratedContent')}</span>
               {detail.generatedContent?.trim() ? (
-                <pre
+                <div
                   style={{
-                    margin: 0,
-                    whiteSpace: 'pre-wrap',
-                    overflowX: 'auto',
-                    background: '#f9fafb',
                     border: '1px solid #e5e7eb',
-                    borderRadius: '0.5rem',
-                    padding: '0.75rem',
+                    borderRadius: '0.75rem',
+                    padding: '1rem',
+                    background: '#e8eaed',
                   }}
                 >
-                  {detail.generatedContent}
-                </pre>
+                  <DocumentMarkdownPreview content={detail.generatedContent} />
+                </div>
               ) : (
                 <div className="info-text">{t('feedbackPageDetailLegacyMissingContent')}</div>
               )}
