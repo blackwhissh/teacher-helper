@@ -20,6 +20,7 @@ class CustomPromptAgentOrchestratorTest {
 
     private static final String ANALYSIS_MODEL = "gemini-3.1-pro-preview";
     private static final String TRANSLATION_MODEL = "gemini-2.5-flash";
+    private static final String GENERATION_FALLBACK_MODEL = "gemini-2.5-flash";
 
     @Test
     void passesOnFirstAttemptWhenJudgeReturnsValidPassJson() {
@@ -33,7 +34,7 @@ class CustomPromptAgentOrchestratorTest {
                 );
 
         CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
-                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL, GENERATION_FALLBACK_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -65,7 +66,7 @@ class CustomPromptAgentOrchestratorTest {
                 );
 
         CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
-                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL, GENERATION_FALLBACK_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -97,7 +98,7 @@ class CustomPromptAgentOrchestratorTest {
                 );
 
         CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
-                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL, GENERATION_FALLBACK_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -127,7 +128,7 @@ class CustomPromptAgentOrchestratorTest {
                 );
 
         CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
-                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL, GENERATION_FALLBACK_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",
@@ -165,7 +166,7 @@ class CustomPromptAgentOrchestratorTest {
                 );
 
         CustomPromptAgentOrchestrator orchestrator = new CustomPromptAgentOrchestrator(
-                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL);
+                builder, new ObjectMapper(), true, ANALYSIS_MODEL, TRANSLATION_MODEL, GENERATION_FALLBACK_MODEL);
         CustomPromptAgentOrchestrator.HardGateResult result = orchestrator.generateWithHardGate(
                 sampleProfile(),
                 "EN",

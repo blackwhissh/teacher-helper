@@ -12,6 +12,49 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AdaptationPdfServiceTest {
 
     @Test
+    void generateCustomPromptPdf_shouldRenderMarkdownStructure() throws Exception {
+        AdaptationPdfService service = new AdaptationPdfService();
+        String generated = """
+                **Main idea**
+                This paragraph explains a **key term** in plain language.
+
+                1. First step with **action**
+                2. Second step
+
+                | Topic | Detail |
+                | --- | --- |
+                | Cell | Basic unit |
+                """;
+        CustomPromptResponse response = new CustomPromptResponse(
+                2L,
+                "Alex",
+                "EN",
+                "Adapt this text.",
+                generated,
+                null,
+                null,
+                "corr-md",
+                "strict-v2",
+                "gemini-2.5-flash",
+                "analysis"
+        );
+
+        byte[] pdf = service.generateCustomPromptPdf(response);
+        assertNotNull(pdf);
+        assertTrue(pdf.length > 0);
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            String extracted = new PDFTextStripper().getText(document);
+            assertTrue(extracted.contains("Custom Prompt Output"));
+            assertTrue(extracted.contains("Generated Content"));
+            assertTrue(extracted.contains("Main idea"));
+            assertTrue(extracted.contains("key term"));
+            assertTrue(extracted.contains("First step"));
+            assertTrue(extracted.contains("Cell"));
+        }
+    }
+
+    @Test
     void generateCustomPromptPdf_shouldHandleGeorgianText() throws Exception {
         AdaptationPdfService service = new AdaptationPdfService();
         CustomPromptResponse response = new CustomPromptResponse(

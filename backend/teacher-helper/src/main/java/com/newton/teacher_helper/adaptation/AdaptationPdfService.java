@@ -4,6 +4,10 @@ import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedActivity;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedAssessment;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.AdaptedUnitPlanResponse;
 import com.newton.teacher_helper.adaptation.AdaptationDtos.CustomPromptResponse;
+import com.newton.teacher_helper.adaptation.pdf.MarkdownPdfRenderer;
+import com.newton.teacher_helper.adaptation.pdf.PdfFontLoader;
+import com.newton.teacher_helper.adaptation.pdf.PdfFontSet;
+import com.newton.teacher_helper.adaptation.pdf.PdfTextUtil;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -87,48 +91,42 @@ public class AdaptationPdfService {
     public byte[] generateCustomPromptPdf(CustomPromptResponse customPrompt) throws IOException {
         try (PDDocument document = new PDDocument();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            PDFont titleFont = loadFont(document, true);
-            PDFont headerFont = titleFont;
-            PDFont bodyFont = loadFont(document, false);
+            PdfFontSet fonts = PdfFontLoader.load(document);
+            MarkdownPdfRenderer.PageLayout layout = MarkdownPdfRenderer.newLayout(document);
 
-            List<RenderLine> lines = toRenderLines(customPrompt, titleFont, headerFont, bodyFont);
+            MarkdownPdfRenderer.writePlainLine(document, layout, fonts, "Custom Prompt Output", TITLE_SIZE, true, 10f);
+            MarkdownPdfRenderer.writePlainLine(
+                    document,
+                    layout,
+                    fonts,
+                    "Student: " + valueOrDash(customPrompt.studentName()),
+                    BODY_SIZE,
+                    false,
+                    4f
+            );
+            MarkdownPdfRenderer.writePlainLine(
+                    document,
+                    layout,
+                    fonts,
+                    "Language: " + valueOrDash(customPrompt.preferredLanguage()),
+                    BODY_SIZE,
+                    false,
+                    10f
+            );
+            MarkdownPdfRenderer.writePlainLine(document, layout, fonts, "Prompt", HEADER_SIZE, true, 6f);
+            MarkdownPdfRenderer.writePlainLine(
+                    document,
+                    layout,
+                    fonts,
+                    valueOrDash(customPrompt.taskPrompt()),
+                    BODY_SIZE,
+                    false,
+                    10f
+            );
+            MarkdownPdfRenderer.writePlainLine(document, layout, fonts, "Generated Content", HEADER_SIZE, true, 6f);
+            MarkdownPdfRenderer.render(document, layout, fonts, valueOrDash(customPrompt.generatedContent()));
 
-            PDPage page = new PDPage(PDRectangle.LETTER);
-            document.addPage(page);
-
-            float y = page.getMediaBox().getHeight() - MARGIN;
-            float maxWidth = page.getMediaBox().getWidth() - (MARGIN * 2);
-
-            PDPageContentStream stream = new PDPageContentStream(document, page);
-            for (RenderLine line : lines) {
-                if (y < MARGIN + LINE_HEIGHT) {
-                    stream.close();
-                    page = new PDPage(PDRectangle.LETTER);
-                    document.addPage(page);
-                    stream = new PDPageContentStream(document, page);
-                    y = page.getMediaBox().getHeight() - MARGIN;
-                    maxWidth = page.getMediaBox().getWidth() - (MARGIN * 2);
-                }
-
-                List<String> wrapped = wrap(line.text(), line.font(), line.fontSize(), maxWidth);
-                for (String wrappedLine : wrapped) {
-                    if (y < MARGIN + LINE_HEIGHT) {
-                        stream.close();
-                        page = new PDPage(PDRectangle.LETTER);
-                        document.addPage(page);
-                        stream = new PDPageContentStream(document, page);
-                        y = page.getMediaBox().getHeight() - MARGIN;
-                    }
-                    stream.beginText();
-                    stream.setFont(line.font(), line.fontSize());
-                    stream.newLineAtOffset(MARGIN, y);
-                    stream.showText(wrappedLine);
-                    stream.endText();
-                    y -= LINE_HEIGHT;
-                }
-            }
-
-            stream.close();
+            layout.close();
             document.save(out);
             return out.toByteArray();
         }
@@ -202,23 +200,6 @@ public class AdaptationPdfService {
         return lines;
     }
 
-    private List<RenderLine> toRenderLines(CustomPromptResponse customPrompt, PDFont titleFont, PDFont headerFont, PDFont bodyFont) {
-        List<RenderLine> lines = new ArrayList<>();
-
-        lines.add(new RenderLine("Custom Prompt Output", titleFont, TITLE_SIZE));
-        lines.add(blank(bodyFont));
-        lines.add(body("Student: " + valueOrDash(customPrompt.studentName()), bodyFont));
-        lines.add(body("Language: " + valueOrDash(customPrompt.preferredLanguage()), bodyFont));
-        lines.add(blank(bodyFont));
-        lines.add(header("Prompt", headerFont));
-        lines.add(body(valueOrDash(customPrompt.taskPrompt()), bodyFont));
-        lines.add(blank(bodyFont));
-        lines.add(header("Generated Content", headerFont));
-        lines.add(body(valueOrDash(customPrompt.generatedContent()), bodyFont));
-
-        return lines;
-    }
-
     private static RenderLine header(String text, PDFont headerFont) {
         return new RenderLine(text, headerFont, HEADER_SIZE);
     }
@@ -277,24 +258,7 @@ public class AdaptationPdfService {
      * and only degrade truly unsupported glyphs (for example, some emojis).
      */
     private static String sanitizeForFont(String text, PDFont font) throws IOException {
-        if (text == null || text.isBlank()) {
-            return text;
-        }
-        StringBuilder sb = new StringBuilder(text.length());
-        for (int i = 0; i < text.length(); i++) {
-            String ch = text.substring(i, i + 1);
-            if ("\n".equals(ch) || "\r".equals(ch) || "\t".equals(ch)) {
-                sb.append(ch);
-                continue;
-            }
-            try {
-                font.encode(ch);
-                sb.append(ch);
-            } catch (Exception ex) {
-                sb.append('?');
-            }
-        }
-        return sb.toString();
+        return PdfTextUtil.sanitizeForFont(text, font);
     }
 
     private static String valueOrDash(String value) {

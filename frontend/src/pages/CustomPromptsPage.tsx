@@ -13,6 +13,7 @@ import {
   type StudentProfile,
 } from '../api'
 import { useLanguage } from '../LanguageContext'
+import { DocumentMarkdownPreview } from '../components/DocumentMarkdownPreview'
 import '../components/Layout.css'
 
 type ScreenshotQueueItem = {
@@ -1658,11 +1659,10 @@ export function CustomPromptsPage() {
                       border: '1px solid #e5e7eb',
                       borderRadius: '0.75rem',
                       padding: '1rem',
-                      background: '#fff',
-                      whiteSpace: 'pre-wrap',
+                      background: '#e8eaed',
                     }}
                   >
-                    {customResult}
+                    <DocumentMarkdownPreview content={customResult} />
                   </div>
                 </div>
               )}

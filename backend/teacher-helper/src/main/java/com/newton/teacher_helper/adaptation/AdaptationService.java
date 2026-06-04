@@ -51,6 +51,7 @@ public class AdaptationService {
     private final int customPromptMaxRetries;
     private final long customPromptCacheTtlMs;
     private final int customPromptMaterialMaxChars;
+    private final int customPromptGenerationMaterialMaxChars;
     private final Map<String, CachedCustomPromptResult> customPromptCache = new ConcurrentHashMap<>();
 
     public AdaptationService(ChatClient.Builder chatClientBuilder,
@@ -61,7 +62,8 @@ public class AdaptationService {
                              AiModelService aiModelService,
                              @Value("${teacher-helper.custom-prompt.max-retries:3}") int customPromptMaxRetries,
                              @Value("${teacher-helper.custom-prompt.cache-ttl-ms:0}") long customPromptCacheTtlMs,
-                             @Value("${teacher-helper.custom-prompt.material-max-chars:16000}") int customPromptMaterialMaxChars) {
+                             @Value("${teacher-helper.custom-prompt.material-max-chars:16000}") int customPromptMaterialMaxChars,
+                             @Value("${teacher-helper.custom-prompt.generation-material-max-chars:14000}") int customPromptGenerationMaterialMaxChars) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
         this.adaptedUnitPlanRepository = adaptedUnitPlanRepository;
@@ -71,6 +73,7 @@ public class AdaptationService {
         this.customPromptMaxRetries = Math.max(0, customPromptMaxRetries);
         this.customPromptCacheTtlMs = Math.max(0L, customPromptCacheTtlMs);
         this.customPromptMaterialMaxChars = Math.max(1024, customPromptMaterialMaxChars);
+        this.customPromptGenerationMaterialMaxChars = Math.max(1024, customPromptGenerationMaterialMaxChars);
     }
 
     public AdaptedUnitPlanResponse adaptForStudent(User user, UnitPlan unit, StudentProfile profile, String preferredLanguage) {
@@ -237,18 +240,25 @@ public class AdaptationService {
         boolean requiresTranslation = aiModelService.taskRequiresTranslation(taskPrompt);
         ResolvedModel resolvedModel = aiModelService.resolveModel(requiresTranslation, analysisModel, translationModel);
         String rawMaterial = safeString(material);
+        int materialCap = Math.min(customPromptMaterialMaxChars, customPromptGenerationMaterialMaxChars);
         String materialForOrchestrator;
-        if (rawMaterial.length() > customPromptMaterialMaxChars) {
+        if (rawMaterial.length() > materialCap) {
             log.warn("customPrompt.materialTruncated correlationId={} originalLength={} maxChars={}",
-                    correlationId, rawMaterial.length(), customPromptMaterialMaxChars);
+                    correlationId, rawMaterial.length(), materialCap);
             materialForOrchestrator = "NOTE: Only the first "
-                    + customPromptMaterialMaxChars
+                    + materialCap
                     + " characters of the teacher-provided material appear below (model limit). "
                     + "If the task refers to content you cannot see, follow only the visible text; do not invent facts from later pages or sections.\n\n"
-                    + rawMaterial.substring(0, customPromptMaterialMaxChars);
+                    + rawMaterial.substring(0, materialCap);
         } else {
             materialForOrchestrator = rawMaterial;
         }
+        String longSourceCondenseRule = rawMaterial.length() > 10_000
+                ? """
+                
+                LONG SOURCE (CRITICAL): The pasted material is long. Produce a condensed accessible version (roughly half the length of a full rewrite) that still covers every major section/topic in the same order. Use short paragraphs and **bold** topic lines. Do not try to mirror every sentence of the source.
+                """
+                : "";
         String cacheKey = buildCustomPromptCacheKey(
                 responseProfileId,
                 normalizedLanguage,
@@ -340,6 +350,7 @@ public class AdaptationService {
                 - Alignment with target learning goals and assessment purpose.
                 
                 Silently revise your response until it satisfies all rubric dimensions.
+                %s
                 """.formatted(
                 languageRule,
                 roleAndScope,
@@ -357,7 +368,8 @@ public class AdaptationService {
                 tailoringRule,
                 rubricFit,
                 rubricMotivation,
-                rubricLinguistic
+                rubricLinguistic,
+                longSourceCondenseRule
         );
 
         String generationSystemPrompt = """

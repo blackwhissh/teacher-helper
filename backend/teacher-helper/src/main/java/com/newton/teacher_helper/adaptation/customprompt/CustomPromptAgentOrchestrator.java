@@ -37,19 +37,23 @@ public class CustomPromptAgentOrchestrator {
     private final boolean strictV2Enabled;
     private final String analysisModel;
     private final String translationModel;
+    private final String generationFallbackModel;
 
     public CustomPromptAgentOrchestrator(
             ChatClient.Builder chatClientBuilder,
             ObjectMapper objectMapper,
             @Value("${app.adaptation.custom-prompt.strict-v2-enabled:true}") boolean strictV2Enabled,
             @Value("${app.ai.models.analysis:gemini-3.1-pro-preview}") String analysisModel,
-            @Value("${app.ai.models.translation:gemini-2.5-flash}") String translationModel
+            @Value("${app.ai.models.translation:gemini-2.5-flash}") String translationModel,
+            @Value("${teacher-helper.custom-prompt.generation-fallback-model:gemini-2.5-flash}") String generationFallbackModel
     ) {
         this.chatClient = chatClientBuilder.build();
         this.objectMapper = objectMapper;
         this.strictV2Enabled = strictV2Enabled;
         this.analysisModel = safeString(analysisModel);
         this.translationModel = safeString(translationModel);
+        String fallback = safeString(generationFallbackModel);
+        this.generationFallbackModel = fallback.isBlank() ? "gemini-2.5-flash" : fallback;
     }
 
     public record HardGateResult(String generatedContent,
@@ -192,14 +196,15 @@ public class CustomPromptAgentOrchestrator {
         boolean lastFailureDeterministicOnly = false;
         boolean pendingBoldFormatRetry = false;
         String modelId = resolveModelId(resolvedModelId, preferredLanguageNormalized);
+        String activeGenerationModelId = modelId;
 
-        VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(
-                creativityMode,
-                readyMadePromptId,
-                modelId
-        );
         for (int attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex++) {
             int attemptNumber = attemptIndex + 1;
+            VertexAiGeminiChatOptions generationOptions = generationOptionsForMode(
+                    creativityMode,
+                    readyMadePromptId,
+                    activeGenerationModelId
+            );
             try {
                 Instant generationStart = Instant.now();
                 // First attempt: always fresh. After one deterministic failure: one more fresh generation
@@ -384,26 +389,55 @@ public class CustomPromptAgentOrchestrator {
                             report);
                 }
             } catch (Exception ex) {
-                log.warn("Custom prompt hard-gate failed mid-loop (attempt={})", attemptIndex + 1, ex);
+                log.warn(
+                        "Custom prompt hard-gate failed mid-loop correlationId={} attempt={} model={} userPromptChars={}",
+                        safeString(correlationId),
+                        attemptNumber,
+                        activeGenerationModelId,
+                        userPrompt.length(),
+                        ex
+                );
+                String issueMessage = ex.getClass().getSimpleName() + ": " + safeString(ex.getMessage());
+                List<PromptComplianceIssue> protocolIssue = List.of(PromptComplianceIssue.of(
+                        PromptFailureCategory.JSON_PROTOCOL,
+                        issueMessage
+                ));
+                mergeCategoryCounts(categoryCounts, protocolIssue);
+                attemptDiagnostics.add(new VerificationAttemptDiagnostic(
+                        attemptNumber,
+                        "exception",
+                        false,
+                        uniqueCategories(protocolIssue)
+                ));
+                judgeIssues = List.of(issueMessage);
+                missingDimensions = List.of();
+                lastFeedback = issueMessage;
+                finalFailureType = VerificationFinalFailureType.UNKNOWN;
+
+                if (isRecoverableGenerationFailure(ex)
+                        && canFallbackGenerationModel(activeGenerationModelId)
+                        && attemptIndex < maxAttempts - 1) {
+                    log.warn(
+                            "customPrompt.generationFallback correlationId={} from={} to={} reason={}",
+                            safeString(correlationId),
+                            activeGenerationModelId,
+                            generationFallbackModel,
+                            safeString(ex.getMessage())
+                    );
+                    activeGenerationModelId = generationFallbackModel;
+                    candidate = null;
+                    sleepBeforeRetry(attemptNumber);
+                    continue;
+                }
+
                 if (attemptIndex == maxAttempts - 1) {
-                    List<PromptComplianceIssue> protocolIssue = List.of(PromptComplianceIssue.of(
-                            PromptFailureCategory.JSON_PROTOCOL,
-                            ex.getClass().getSimpleName() + ": " + safeString(ex.getMessage())
-                    ));
-                    mergeCategoryCounts(categoryCounts, protocolIssue);
-                    attemptDiagnostics.add(new VerificationAttemptDiagnostic(
-                            attemptNumber,
-                            "exception",
-                            false,
-                            uniqueCategories(protocolIssue)
-                    ));
                     CustomPromptVerificationReport report = new CustomPromptVerificationReport(
                             attemptNumber,
                             false,
                             deterministicIssues,
                             judgeIssues,
                             missingDimensions,
-                            ex.getClass().getSimpleName() + ": " + safeString(ex.getMessage()),
+                            lastFeedback,
                             attemptDiagnostics,
                             categoryCounts,
                             topCategories(categoryCounts),
@@ -411,9 +445,7 @@ public class CustomPromptAgentOrchestrator {
                             deterministicFailureCount,
                             judgeFailureCount
                     );
-                    return new HardGateResult(null,
-                            "Agent hard-gate encountered an error: " + safeString(ex.getMessage()),
-                            report);
+                    return new HardGateResult(null, userFacingGenerationError(ex), report);
                 }
                 candidate = null;
             }
@@ -437,13 +469,32 @@ public class CustomPromptAgentOrchestrator {
     }
 
     private String generateCandidate(String systemPrompt, String userPrompt, VertexAiGeminiChatOptions options) {
-        return chatClient
-                .prompt()
-                .options(options)
-                .system(systemPrompt)
-                .user(userPrompt)
-                .call()
-                .content();
+        return callChatContent(systemPrompt, userPrompt, options, "generation");
+    }
+
+    private String callChatContent(
+            String systemPrompt,
+            String userPrompt,
+            VertexAiGeminiChatOptions options,
+            String phase
+    ) {
+        try {
+            String content = chatClient
+                    .prompt()
+                    .options(options)
+                    .system(systemPrompt)
+                    .user(userPrompt)
+                    .call()
+                    .content();
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException(
+                        phase + " returned empty content from the model (possible safety block or output token limit)."
+                );
+            }
+            return content;
+        } catch (RuntimeException ex) {
+            throw new RuntimeException(formatGenerationFailure(ex, phase), ex);
+        }
     }
 
     private String rewriteCandidate(
@@ -512,13 +563,7 @@ public class CustomPromptAgentOrchestrator {
                 safeString(joinIssues(strictV2Enabled ? judgeIssues : List.of()))
         );
 
-        return chatClient
-                .prompt()
-                .options(options)
-                .system(revisionSystem)
-                .user(revisionUser)
-                .call()
-                .content();
+        return callChatContent(revisionSystem, revisionUser, options, "revision");
     }
 
     private JudgeResult runJudge(
@@ -845,10 +890,12 @@ public class CustomPromptAgentOrchestrator {
             temperature = Math.min(temperature, 0.20);
             topP = Math.min(topP, 0.82);
         }
+        int maxOutputTokens = isStructureSensitiveChip(readyMadePromptId) ? 8192 : 4096;
         return VertexAiGeminiChatOptions.builder()
                 .model(modelId)
                 .temperature(temperature)
                 .topP(topP)
+                .maxOutputTokens(maxOutputTokens)
                 .build();
     }
 
@@ -1023,6 +1070,60 @@ public class CustomPromptAgentOrchestrator {
             }
         }
         return false;
+    }
+
+    private boolean canFallbackGenerationModel(String activeModelId) {
+        String active = safeString(activeModelId);
+        String fallback = generationFallbackModel;
+        return !active.isBlank() && !active.equalsIgnoreCase(fallback);
+    }
+
+    private static boolean isRecoverableGenerationFailure(Throwable ex) {
+        if (ex == null) {
+            return false;
+        }
+        String message = safeString(ex.getMessage()).toLowerCase(Locale.ROOT);
+        if (message.contains("failed to generate content")
+                || message.contains("resource_exhausted")
+                || message.contains("resource exhausted")
+                || message.contains("429")
+                || message.contains("empty content")
+                || message.contains("output token")
+                || message.contains("timed out")
+                || message.contains("timeout")
+                || message.contains("unavailable")) {
+            return true;
+        }
+        Throwable cause = ex.getCause();
+        if (cause != null && cause != ex) {
+            return isRecoverableGenerationFailure(cause);
+        }
+        return false;
+    }
+
+    private static String formatGenerationFailure(RuntimeException ex, String phase) {
+        String root = safeString(ex.getMessage());
+        if (root.contains("Failed to generate content")) {
+            return "Failed to generate content during " + phase
+                    + " (Vertex/Gemini returned no text—often quota, capacity, or input/output size). Root: " + root;
+        }
+        return root.isBlank() ? "Generation failed during " + phase : root;
+    }
+
+    private static String userFacingGenerationError(Exception ex) {
+        if (isRecoverableGenerationFailure(ex)) {
+            return "Gemini could not generate text after several attempts (quota, capacity, or the paste may be too long). "
+                    + "Try a shorter excerpt, select gemini-2.5-flash as the analysis model, or wait a minute and retry.";
+        }
+        return "Agent hard-gate encountered an error: " + safeString(ex.getMessage());
+    }
+
+    private static void sleepBeforeRetry(int attemptNumber) {
+        try {
+            Thread.sleep(Math.min(8_000L, 1_500L * attemptNumber));
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String boldFormattingRetryAppendix(String materialType) {

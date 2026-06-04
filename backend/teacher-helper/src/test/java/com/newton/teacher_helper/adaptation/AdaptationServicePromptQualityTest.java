@@ -34,7 +34,8 @@ class AdaptationServicePromptQualityTest {
                 mock(AiModelService.class),
                 3,
                 0,
-                16000
+                16000,
+                14000
         );
 
         UnitPlan unitPlan = new UnitPlan();
