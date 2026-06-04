@@ -19,12 +19,22 @@ public final class PdfFontLoader {
     }
 
     public static PdfFontSet load(PDDocument document) throws java.io.IOException {
-        return new PdfFontSet(
-                loadVariant(document, FontVariant.REGULAR),
-                loadVariant(document, FontVariant.BOLD),
-                loadVariant(document, FontVariant.ITALIC),
-                loadVariant(document, FontVariant.BOLD_ITALIC)
-        );
+        PDFont regular = loadVariant(document, FontVariant.REGULAR);
+        PDFont bold = loadVariant(document, FontVariant.BOLD);
+        PDFont italic = loadVariant(document, FontVariant.ITALIC);
+        PDFont boldItalic = loadVariant(document, FontVariant.BOLD_ITALIC);
+
+        if (!PdfTextUtil.supportsGeorgian(bold)) {
+            bold = regular;
+        }
+        if (!PdfTextUtil.supportsGeorgian(italic)) {
+            italic = regular;
+        }
+        if (!PdfTextUtil.supportsGeorgian(boldItalic)) {
+            boldItalic = PdfTextUtil.supportsGeorgian(bold) ? bold : regular;
+        }
+
+        return new PdfFontSet(regular, bold, italic, boldItalic);
     }
 
     private enum FontVariant {
@@ -35,48 +45,59 @@ public final class PdfFontLoader {
     }
 
     private static PDFont loadVariant(PDDocument document, FontVariant variant) throws java.io.IOException {
-        PDFont firstLoaded = null;
-
         for (String resourcePath : classpathCandidates(variant)) {
-            try (InputStream in = PdfFontLoader.class.getResourceAsStream(resourcePath)) {
-                if (in == null) {
-                    continue;
-                }
-                PDFont candidate = PDType0Font.load(document, in, true);
-                if (firstLoaded == null) {
-                    firstLoaded = candidate;
-                }
-                if (supportsGeorgian(candidate)) {
-                    return candidate;
-                }
-            } catch (Exception ex) {
-                log.warn("Failed to load classpath font {}", resourcePath, ex);
+            PDFont candidate = loadClasspathFont(document, resourcePath);
+            if (candidate != null && PdfTextUtil.supportsGeorgian(candidate)) {
+                return candidate;
             }
         }
 
-        for (String systemPath : new String[]{"C:/Windows/Fonts/sylfaen.ttf", "C:/Windows/Fonts/arial.ttf"}) {
-            Path path = Path.of(systemPath);
-            if (!Files.exists(path)) {
-                continue;
-            }
-            try (InputStream in = Files.newInputStream(path)) {
-                PDFont candidate = PDType0Font.load(document, in, true);
-                if (firstLoaded == null) {
-                    firstLoaded = candidate;
-                }
-                if (supportsGeorgian(candidate)) {
-                    return candidate;
-                }
-            } catch (Exception ex) {
-                log.warn("Failed to load system font {}", systemPath, ex);
+        for (String systemPath : systemCandidates()) {
+            PDFont candidate = loadSystemFont(document, systemPath);
+            if (candidate != null && PdfTextUtil.supportsGeorgian(candidate)) {
+                return candidate;
             }
         }
 
-        if (firstLoaded != null) {
-            log.warn("No Georgian-capable font found for {}; using first loaded fallback", variant);
-            return firstLoaded;
-        }
+        log.warn("No Georgian-capable font found for {}; using built-in Helvetica", variant);
+        return helveticaFallback(variant);
+    }
 
+    private static PDFont loadClasspathFont(PDDocument document, String resourcePath) {
+        try (InputStream in = PdfFontLoader.class.getResourceAsStream(resourcePath)) {
+            if (in == null) {
+                return null;
+            }
+            return PDType0Font.load(document, in, true);
+        } catch (Exception ex) {
+            log.warn("Failed to load classpath font {}", resourcePath, ex);
+            return null;
+        }
+    }
+
+    private static PDFont loadSystemFont(PDDocument document, String systemPath) {
+        Path path = Path.of(systemPath);
+        if (!Files.exists(path)) {
+            return null;
+        }
+        try (InputStream in = Files.newInputStream(path)) {
+            return PDType0Font.load(document, in, true);
+        } catch (Exception ex) {
+            log.warn("Failed to load system font {}", systemPath, ex);
+            return null;
+        }
+    }
+
+    private static String[] systemCandidates() {
+        return new String[]{
+                "C:/Windows/Fonts/sylfaen.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+                "C:/Windows/Fonts/arial.ttf"
+        };
+    }
+
+    private static PDFont helveticaFallback(FontVariant variant) {
         return switch (variant) {
             case REGULAR -> new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             case BOLD -> new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
@@ -110,14 +131,5 @@ public final class PdfFontLoader {
                     "/fonts/NotoSans-Regular.ttf"
             };
         };
-    }
-
-    private static boolean supportsGeorgian(PDFont font) {
-        try {
-            font.encode("ა");
-            return true;
-        } catch (Exception ex) {
-            return false;
-        }
     }
 }
