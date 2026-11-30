@@ -27,3 +27,6 @@ backend/**/target/
 backend/**/build/
 backend/**/.mvn/wrapper/maven-wrapper.jar
 
+# Google service account keys
+backend/teacher-helper/teacher-helper-*.json
+
